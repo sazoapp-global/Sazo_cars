@@ -61,7 +61,7 @@ export default async function DealerDashboard({ params, searchParams }: { params
       <section aria-label="Summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <DashCard href={base} icon="storefront" label="Cars in stock" value={String(d.stock.count)}
           sub={d.stock.older ? `${d.stock.older} over ${d.stock.olderThanDays} days` : `None over ${d.stock.olderThanDays} days`} />
-        <DashCard href={`${base}?show=sold`} icon="sell" label={`Sold in ${month}`} value={plural(d.soldThisMonth.cars, 'car')} tone="lime"
+        <DashCard href={`${base}?show=sold&month=${d.month}`} icon="sell" label={`Sold in ${month}`} value={plural(d.soldThisMonth.cars, 'car')} tone="lime"
           sub={d.manager ? `${formatUgx(d.soldThisMonth.valueUgx ?? 0)}${d.soldThisMonth.onInstalments ? ` · ${d.soldThisMonth.onInstalments} on instalments` : ''}` : `${d.mySales.thisMonth} sold by you`} />
         <DashCard href={`${base}/enquiries`} icon="forum" label="Open enquiries" value={String(d.enquiries.open)}
           sub={d.enquiries.waiting ? `${d.enquiries.waiting} new, not yet answered` : 'All answered'} />
@@ -76,9 +76,9 @@ export default async function DealerDashboard({ params, searchParams }: { params
           </>
         ) : (
           <>
-            <DashCard href={`${base}/enquiries`} icon="calendar_month" label="Viewings" value={String(d.enquiries.viewings)} sub="Enquiries at the viewing stage" />
-            <DashCard href={base} icon="share" label="Shared links" value={String(d.shareLinks)} sub="Links buyers can open" />
-            <DashCard href={`${base}?show=sold`} icon="star" label="Your sales this year" value={plural(d.mySales.thisYear, 'car')} />
+            <DashCard href={`${base}/enquiries?stage=viewing`} icon="calendar_month" label="Viewings" value={String(d.enquiries.viewings)} sub="Enquiries at the viewing stage" />
+            <DashCard href={`${base}?shared=1`} icon="share" label="Shared links" value={String(d.shareLinks)} sub="Links buyers can open" />
+            <DashCard href={`${base}?show=sold&mine=1&year=${d.month.slice(0, 4)}`} icon="star" label="Your sales this year" value={plural(d.mySales.thisYear, 'car')} />
           </>
         )}
       </section>

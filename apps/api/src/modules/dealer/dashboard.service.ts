@@ -53,7 +53,7 @@ export class DealerDashboardService {
           WHERE s.organisation_id = $1 AND s.status = 'sold'
             AND (s.sold_by_user_id = $2 OR EXISTS (SELECT 1 FROM dealer.leads l WHERE l.stock_item_id = s.id AND l.created_by_user_id = $2 AND l.stage = 'completed'))`,
         [organisationId, userId, today, thisMonth]),
-      q<{ n: number }>(`SELECT count(*)::int AS n FROM dealer.car_links WHERE organisation_id = $1 AND revoked_at IS NULL`, [organisationId]),
+      q<{ n: number }>(`SELECT count(*)::int AS n FROM dealer.car_links WHERE organisation_id = $1 AND broker_user_id IS NULL AND revoked_at IS NULL`, [organisationId]),
     ]);
     const byMonth = new Map(sold.map((r) => [r.month, r]));
     const monthly = months.map((m) => ({ month: m, cars: byMonth.get(m)?.n ?? 0, ...(manager ? { valueUgx: byMonth.get(m)?.value ?? 0 } : {}) }));

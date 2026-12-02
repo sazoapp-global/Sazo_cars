@@ -66,6 +66,12 @@ export class SellingRepository {
       `SELECT ${LINK_COLS} FROM dealer.car_links WHERE stock_item_id = $1 AND broker_user_id IS NULL AND revoked_at IS NULL ORDER BY created_at DESC`, [stockItemId])).rows;
   }
 
+  /** The dealer's cars that have at least one of the dealer's own links still working (the dashboard's Shared links). */
+  async linkedStockIds(organisationId: string): Promise<string[]> {
+    return (await this.pool.query<{ id: string }>(
+      `SELECT DISTINCT stock_item_id AS id FROM dealer.car_links WHERE organisation_id = $1 AND broker_user_id IS NULL AND revoked_at IS NULL`, [organisationId])).rows.map((r) => r.id);
+  }
+
   async revokeLink(id: string): Promise<boolean> {
     return (await this.pool.query(`UPDATE dealer.car_links SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL`, [id])).rowCount === 1;
   }

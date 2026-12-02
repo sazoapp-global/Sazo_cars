@@ -19,7 +19,7 @@ import { BackButton } from '@/components/back-button';
 
 export const metadata: Metadata = { title: 'Cars for sale', robots: { index: false } };
 
-type SP = Promise<{ done?: string; error?: string; show?: string; cat?: string; q?: string; add?: string; new?: string; kind?: string; page?: string }>;
+type SP = Promise<{ done?: string; error?: string; show?: string; cat?: string; q?: string; add?: string; new?: string; kind?: string; page?: string; month?: string; year?: string; mine?: string; shared?: string }>;
 
 export default async function DealerStock({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const { id } = await params;
@@ -39,7 +39,12 @@ export default async function DealerStock({ params, searchParams }: { params: Pr
   // Waiting for approval (25 Oct 2026): the dealer prepares stock privately; nothing reaches SAZO or buyers yet.
   const approved = org.status === 'approved';
   const as = { auth: true, headers: { 'X-Organisation-Id': id } };
-  const show = sp.show === 'sold' ? 'sold' : 'in_stock';
+  // From the dashboard's cards: cars sold in one month or year, your own sales, and cars with a buyer link working.
+  const shared = sp.shared === '1';
+  const show = sp.show === 'sold' && !shared ? 'sold' : 'in_stock';
+  const month = show === 'sold' && /^\d{4}-\d{2}$/.test(sp.month ?? '') ? sp.month : undefined;
+  const year = show === 'sold' && !month && /^\d{4}$/.test(sp.year ?? '') ? sp.year : undefined;
+  const mine = show === 'sold' && sp.mine === '1';
   // D-163: the category tabs (New, Imported used, Ugandan used); Has findings is gone: findings show in the list and under Alerts.
   const cat = isCarCategory(sp.cat) ? sp.cat : undefined;
   const q = (sp.q ?? '').replace(/\s/g, '').toUpperCase();
@@ -50,8 +55,19 @@ export default async function DealerStock({ params, searchParams }: { params: Pr
     org.role === 'org_manager' && approved ? api<StaffMember[]>('/garage/staff', as).catch((err) => { if (err instanceof ApiError) return []; throw err; }) : Promise.resolve(undefined),
     api<Me>('/me', { auth: true }).catch(() => undefined),
   ]);
+  const [mineIds, linkedIds] = await Promise.all([
+    mine ? api<{ items: StockItem[] }>('/dealer/stock?status=sold&mine=1', as).then((r) => new Set(r.items.map((c) => c.stockId))) : undefined,
+    shared ? api<{ stockIds: string[] }>('/dealer/links/cars', as).then((r) => new Set(r.stockIds)) : undefined,
+  ]);
+  const kampalaDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Africa/Kampala' }) : '');
+  const dashFilter = (c: StockItem) => (!month || kampalaDay(c.soldAt).startsWith(month)) && (!year || kampalaDay(c.soldAt).startsWith(year))
+    && (!mineIds || mineIds.has(c.stockId));
   const findings = (c: StockItem) => ({ serious: c.questions.filter((x) => x.status === 'serious').length, attention: c.questions.filter((x) => x.status === 'attention').length });
-  const base = show === 'sold' ? soldList : inStock;
+  const base = shared ? [...inStock, ...soldList].filter((c) => linkedIds!.has(c.stockId)) : (show === 'sold' ? soldList : inStock).filter(dashFilter);
+  const dash = { month, year, mine: mine ? '1' : undefined, shared: shared ? '1' : undefined };
+  const monthLabel = month ? new Date(`${month}-01T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '';
+  const dashNote = shared ? 'Cars with a buyer link that still works. Open a car to see or stop its links.'
+    : month || year || mine ? `${mine ? 'Your sales' : 'Cars sold'}${month ? ` in ${monthLabel}` : year ? ` in ${year}` : ''}.` : '';
   // D-148: the kind of car the dealer recorded, or the one SAZO's report shows.
   const kindOf = (c: StockItem) => c.details.kind ?? c.vehicle?.kind;
   const kindFilter = isVehicleKind(sp.kind) ? sp.kind : undefined;
@@ -60,7 +76,7 @@ export default async function DealerStock({ params, searchParams }: { params: Pr
   const items = searched.filter((c) => !cat || c.details.category === cat);
   const paged = paginate(items, sp.page);
   const href = (o: Record<string, string | undefined>) => {
-    const p = new URLSearchParams(Object.entries({ show: show === 'sold' ? 'sold' : undefined, cat, q: sp.q || undefined, kind: kindFilter, ...o }).filter(([, v]) => v) as [string, string][]);
+    const p = new URLSearchParams(Object.entries({ show: show === 'sold' ? 'sold' : undefined, ...dash, cat, q: sp.q || undefined, kind: kindFilter, ...o }).filter(([, v]) => v) as [string, string][]);
     return `/dealer/${id}${p.size ? `?${p}` : ''}`;
   };
 
@@ -153,7 +169,13 @@ export default async function DealerStock({ params, searchParams }: { params: Pr
         {sp.q && <p role="status" className="text-sm text-muted"><b className="text-on-surface">{items.length} {items.length === 1 ? 'car' : 'cars'}</b> {items.length === 1 ? 'matches' : 'match'} &ldquo;{sp.q}&rdquo;. The list changes as you type.</p>}
       </div>
 
-      {items.length === 0 ? <p className="rounded-[14px] border border-dashed border-line-strong p-6 text-center text-muted">{q || kindFilter ? 'No cars match.' : cat ? `No ${CAR_CATEGORY_LABELS[cat].toLowerCase()} cars ${show === 'sold' ? 'sold yet' : 'for sale'}.` : show === 'sold' ? 'No sales recorded yet.' : <>No cars for sale yet. <Link href={`/dealer/${id}?add=1`} className="link">Add a car</Link>.</>}</p> : (
+      {dashNote && (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-soft p-3 text-sm">
+          <Icon name="info" className="shrink-0 text-primary-container" /><span className="font-semibold">{dashNote}</span>
+          <Link href={show === 'sold' ? `/dealer/${id}?show=sold` : `/dealer/${id}`} className="btn-soft">{show === 'sold' ? 'Show all cars sold' : 'Show all cars for sale'}</Link>
+        </p>
+      )}
+      {items.length === 0 ? <p className="rounded-[14px] border border-dashed border-line-strong p-6 text-center text-muted">{q || kindFilter || dashNote ? 'No cars match.' : cat ? `No ${CAR_CATEGORY_LABELS[cat].toLowerCase()} cars ${show === 'sold' ? 'sold yet' : 'for sale'}.` : show === 'sold' ? 'No sales recorded yet.' : <>No cars for sale yet. <Link href={`/dealer/${id}?add=1`} className="link">Add a car</Link>.</>}</p> : (
         <div>
           <div aria-hidden className="hidden items-center gap-4 px-4 pb-2 text-[11px] font-bold uppercase tracking-wider text-label md:flex">
             <span className="w-24" /><span className="flex-[1.6]">Car</span><span className="flex-1">What SAZO records show</span><span className="flex-[0.8] text-right">{show === 'sold' ? 'Sold for' : 'Asking price'}</span><span className="w-5" />
@@ -191,7 +213,7 @@ export default async function DealerStock({ params, searchParams }: { params: Pr
               );
             })}
           </ul>
-          <Pager paged={paged} href={pageHref(`/dealer/${id}`, { show: show === 'sold' ? 'sold' : undefined, cat, q: sp.q || undefined, kind: kindFilter })} noun={show === 'sold' ? 'cars sold' : 'cars for sale'} />
+          <Pager paged={paged} href={pageHref(`/dealer/${id}`, { show: show === 'sold' ? 'sold' : undefined, ...dash, cat, q: sp.q || undefined, kind: kindFilter })} noun={show === 'sold' ? 'cars sold' : 'cars for sale'} />
           <p className="mt-2 text-sm text-muted">Open a car to see all its details, photos, costs and actions.</p>
         </div>
       )}

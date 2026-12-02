@@ -59,6 +59,8 @@ describe.skipIf(!base)('full pipeline with all scenario vehicles (e2e)', () => {
     // obs.observations is append-only (a trigger); this connection alone skips triggers, in this test database only.
     await db.query(`SET session_replication_role = replica`);
     await db.query(`UPDATE obs.observations SET recorded_at = $1::timestamptz - interval '1 hour'`, [AS_OF]);
+    // The simulated market sales are dated 60 days before today; from 30 Nov 2026 that is after AS_OF, so they move too.
+    await db.query(`UPDATE ref.market_comparables SET sold_on = ($1::timestamptz - interval '60 days')::date`, [AS_OF]);
     await db.end();
     const trust = app.get(TrustService);
     await trust.rebuild({ asOf: AS_OF });

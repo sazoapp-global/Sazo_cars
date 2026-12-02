@@ -87,6 +87,14 @@ export class DealerRepository {
         ORDER BY (status = 'in_stock') DESC, listed_at DESC LIMIT 200`, [organisationId, status ?? null])).rows;
   }
 
+  /** A salesperson's sales, counted as on the dashboard: cars they marked as sold, or sold from an enquiry they brought in. */
+  async soldByOrFrom(organisationId: string, userId: string): Promise<Set<string>> {
+    return new Set((await this.pool.query<{ id: string }>(
+      `SELECT s.id FROM dealer.stock_items s WHERE s.organisation_id = $1 AND s.status = 'sold'
+          AND (s.sold_by_user_id = $2 OR EXISTS (SELECT 1 FROM dealer.leads l WHERE l.stock_item_id = s.id AND l.created_by_user_id = $2 AND l.stage = 'completed'))`,
+      [organisationId, userId])).rows.map((r) => r.id));
+  }
+
   /** Returns undefined if the car is already in this dealer's stock (unique live index). */
   async insert(r: { organisationId: string; vehicleId: string | null; pendingSubmissionId?: string | null; askingPriceUgx: number; listedMileageKm: number | null; notes: string | null; createdBy: string; details: Partial<StockDetails>;
     held?: { identifiers: NonNullable<StockRow['heldIdentifiers']>; mileageKm?: number; odometerPhotoId?: string } }): Promise<StockRow | undefined> {

@@ -338,6 +338,8 @@ export class DealerService {
     return this.identifiers({ vehicleRef: v!.publicRef });
   }
 
+  soldByOrFrom(organisationId: string, userId: string) { return this.repo.soldByOrFrom(organisationId, userId); }
+
   async list(organisationId: string, status?: StockStatus) {
     await this.releaseHeld(organisationId).catch(() => undefined);
     await this.syncPending(organisationId).catch(() => undefined);

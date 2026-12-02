@@ -50,7 +50,7 @@ const SOURCES: [string, string][] = [['whatsapp', 'WhatsApp'], ['tiktok', 'TikTo
 const sourceLabel = (s: string) => SOURCES.find(([k]) => k === s)?.[1] ?? s;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type SP = Promise<{ done?: string; error?: string; show?: string; open?: string; add?: string; page?: string; hp?: string }>;
+type SP = Promise<{ done?: string; error?: string; show?: string; open?: string; add?: string; page?: string; hp?: string; stage?: string }>;
 
 export default async function Enquiries({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const { id } = await params;
@@ -70,6 +70,9 @@ export default async function Enquiries({ params, searchParams }: { params: Prom
   const events = opened ? await api<{ items: LeadEvent[] }>(`/dealer/leads/${opened}/events`, as).then((r) => r.items).catch(() => []) : [];
   const name = org.tradingName ?? org.legalName;
   const byStage = (s: string) => data.items.filter((l) => l.stage === s).length;
+  // From the dashboard's Viewings card: only the open enquiries at one stage.
+  const stage = !closed && STAGES.some(([k]) => k === sp.stage) && sp.stage !== 'completed' && sp.stage !== 'lost' ? sp.stage : undefined;
+  const list = stage ? data.items.filter((l) => l.stage === stage) : data.items;
   const month = data.thisMonthBySource;
   const hidden = <input type="hidden" name="org" value={id} />;
   const manager = org.role === 'org_manager';
@@ -244,9 +247,15 @@ export default async function Enquiries({ params, searchParams }: { params: Prom
         <Link href={`/dealer/${id}/enquiries?show=closed`} aria-current={closed ? 'true' : undefined} className={`border-l border-line-strong px-3 py-2 ${closed ? 'bg-primary-container text-white' : 'bg-white hover:bg-soft'}`}>Completed and lost</Link>
       </nav>
 
-      {data.items.length === 0 ? <p className="rounded-[14px] border border-dashed border-line-strong p-6 text-center text-muted">{closed ? 'Nothing closed yet.' : 'No open enquiries. Share a car to get some.'}</p> : (
+      {stage && (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-soft p-3 text-sm">
+          <Icon name="info" className="shrink-0 text-primary-container" /><span className="font-semibold">Open enquiries at the {stageLabel(stage).toLowerCase()} stage.</span>
+          <Link href={`/dealer/${id}/enquiries`} className="btn-soft">Show all open enquiries</Link>
+        </p>
+      )}
+      {list.length === 0 ? <p className="rounded-[14px] border border-dashed border-line-strong p-6 text-center text-muted">{closed ? 'Nothing closed yet.' : stage ? `No enquiries at the ${stageLabel(stage).toLowerCase()} stage.` : 'No open enquiries. Share a car to get some.'}</p> : (
         <ul className="divide-y divide-line overflow-hidden rounded-[14px] border border-line bg-card" aria-label="Enquiries">
-          {paginate(data.items, sp.page).items.map((l) => (
+          {paginate(list, sp.page).items.map((l) => (
             <li key={l.leadId}>
               <Link href={`/dealer/${id}/enquiries?${new URLSearchParams({ ...(closed ? { show: 'closed' } : {}), open: l.leadId })}`} className="flex items-center gap-3 px-4 py-3 hover:bg-soft">
                 <span className="min-w-0 flex-1">
@@ -260,7 +269,7 @@ export default async function Enquiries({ params, searchParams }: { params: Prom
           ))}
         </ul>
       )}
-      <Pager paged={paginate(data.items, sp.page)} href={pageHref(`/dealer/${id}/enquiries`, { show: closed ? 'closed' : undefined })} noun="enquiries" />
+      <Pager paged={paginate(list, sp.page)} href={pageHref(`/dealer/${id}/enquiries`, { show: closed ? 'closed' : undefined, stage })} noun="enquiries" />
     </AppFrame>
   );
 }

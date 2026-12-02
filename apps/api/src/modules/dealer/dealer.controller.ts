@@ -131,12 +131,14 @@ export class DealerController {
 
   /** GET /v1/dealer/stock?status= */
   @Get('stock')
-  async list(@CurrentActor() actor: Actor, @Headers('x-organisation-id') orgId: string | undefined, @Query('status') status?: string, @Query('kind') kind?: string) {
+  async list(@CurrentActor() actor: Actor, @Headers('x-organisation-id') orgId: string | undefined, @Query('status') status?: string, @Query('kind') kind?: string, @Query('mine') mine?: string) {
     const org = await this.org(actor, orgId);
     const s = status === undefined ? undefined : z.enum(['in_stock', 'sold', 'removed']).safeParse(status);
     if (s && !s.success) throw badRequest('invalid_query', 'Unknown status');
     if (kind !== undefined && !isVehicleKind(kind)) throw badRequest('invalid_query', 'Unknown kind of car');
-    const rows = (await this.dealer.list(org, s?.data)).filter((r) => !kind || r.kind === kind); // D-148: filter by the kind of car
+    // D-148: filter by the kind of car. mine=1: only the sales this person made (the dashboard's Your sales).
+    const minePart = mine === '1' ? await this.dealer.soldByOrFrom(org, actor.userId) : undefined;
+    const rows = (await this.dealer.list(org, s?.data)).filter((r) => (!kind || r.kind === kind) && (!minePart || minePart.has(r.id)));
     return { items: await this.dealer.views(rows, org, this.canManage(actor, org)) };
   }
 

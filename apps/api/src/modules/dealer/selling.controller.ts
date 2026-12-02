@@ -58,6 +58,13 @@ export class SellingController {
     return { items: (await this.selling.dealerLinks(org, this.id(id, 'stock_not_found')).catch(sellingProblem)).map(linkView) };
   }
 
+  /** GET /v1/dealer/links/cars: the cars with at least one of the dealer's own links still working. */
+  @Get('links/cars')
+  async linkedCars(@CurrentActor() actor: Actor, @Headers('x-organisation-id') orgId: string | undefined) {
+    const org = await dealerOrg(this.iam, actor, orgId);
+    return { stockIds: await this.selling.linkedStockIds(org) };
+  }
+
   /** DELETE /v1/dealer/links/:linkId: the link stops working at once. */
   @Delete('links/:linkId')
   @HttpCode(204)

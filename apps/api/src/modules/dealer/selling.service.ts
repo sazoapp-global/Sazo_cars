@@ -72,6 +72,8 @@ export class SellingService {
     return this.repo.dealerLinks(stockId);
   }
 
+  linkedStockIds(organisationId: string) { return this.repo.linkedStockIds(organisationId); }
+
   async revokeLink(organisationId: string, linkId: string): Promise<void> {
     const l = await this.repo.link(linkId);
     if (!l || l.organisationId !== organisationId || l.brokerUserId) throw new SellingError('link_not_found', 'No such link');
