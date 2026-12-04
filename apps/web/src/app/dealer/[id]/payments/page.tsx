@@ -1,3 +1,4 @@
+import { roleLabel } from '@/lib/roles';
 import { ConfirmButton } from '@/components/confirm-button';
 import type { DealerSettings } from '@/lib/types';
 import { Avatar } from '@/components/avatar';
@@ -110,7 +111,7 @@ export default async function DealerPayments({ params, searchParams }: { params:
   );
   const frame = (children: React.ReactNode) => (
     <AppFrame workspace="dealer" org={id} viewer={{ platformRoles: [], orgRole: org.role, approved: true }} business={{ name: org.tradingName ?? org.legalName, approved: true }}
-      person={me ? { name: me.displayName, role: org.role === 'org_manager' ? 'Manager' : 'Sales' } : undefined} badges={list.summary.lateBuyers ? { payments: list.summary.lateBuyers } : {}}>
+      person={me ? { name: me.displayName, role: roleLabel(org.role) } : undefined} badges={list.summary.lateBuyers ? { payments: list.summary.lateBuyers } : {}}>
       {children}
     </AppFrame>
   );
@@ -244,7 +245,7 @@ export default async function DealerPayments({ params, searchParams }: { params:
                       <input id="pay-amount" name="amount" required inputMode="numeric" defaultValue={d.next ? d.next.owingUgx : d.balanceUgx} className="field tabular-nums" />
                       <p className="mt-1 text-xs text-muted">Goes to the oldest unpaid payment first.</p></div>
                     <div><label htmlFor="pay-method" className="label">How was it paid?</label>
-                      <select id="pay-method" name="method" className="field" defaultValue="cash">{Object.entries(METHOD).filter(([k]) => k !== 'correction').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+                      <select id="pay-method" name="method" className="field" defaultValue="cash">{Object.entries(METHOD).filter(([k]) => k !== 'correction' && k !== 'savings').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div><label htmlFor="pay-date" className="label">Date</label><input id="pay-date" name="paidOn" type="date" required min={d.soldOn} max={today()} defaultValue={today()} className="field" /></div>
                       <div><label htmlFor="pay-ref" className="label">Reference (optional)</label><input id="pay-ref" name="reference" maxLength={80} placeholder="MoMo ID, bank slip" className="field" /></div>

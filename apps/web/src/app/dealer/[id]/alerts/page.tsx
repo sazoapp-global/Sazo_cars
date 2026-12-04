@@ -1,3 +1,4 @@
+import { roleLabel } from '@/lib/roles';
 import { Flash } from '@/components/flash';
 // Alerts (D-153, approved 4 Nov 2026): what needs the dealer, worst first, beside the side bar. Choosing an alert opens
 // its details beside the list: what is wrong, and where to fix it. Where the console can make the fix, it is right
@@ -46,7 +47,6 @@ export default async function DealerAlerts({ params, searchParams }: { params: P
   if (!org || org.type !== 'dealer') notFound();
   if (org.status === 'rejected' || org.status === 'suspended') redirect(`/dealer/${id}`);
   const approved = org.status === 'approved';
-  const manager = org.role === 'org_manager';
   const name = org.tradingName ?? org.legalName;
   const [alerts, me] = await Promise.all([dealerAlerts(id, approved), api<Me>('/me', { auth: true }).catch(() => undefined)]);
   // Pages of 10, worst first across the pages (red ones come first on page 1).
@@ -86,7 +86,7 @@ export default async function DealerAlerts({ params, searchParams }: { params: P
 
   return (
     <AppFrame workspace="dealer" org={id} viewer={{ platformRoles: [], orgRole: org.role, approved }} business={{ name, approved }}
-      person={me ? { name: me.displayName, role: manager ? 'Manager' : 'Sales' } : undefined}>
+      person={me ? { name: me.displayName, role: roleLabel(org.role) } : undefined}>
       <div className={`flex flex-wrap items-start justify-between gap-3 ${asked ? 'max-lg:hidden' : ''}`}>
         <div>
           <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">{name}: alerts</h1>

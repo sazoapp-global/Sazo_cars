@@ -18,6 +18,7 @@ import { DealerRepository, type CostCategory, type CostRow, type DealerSettings,
 export type DealerErrorCode = 'stock_not_found' | 'mileage_required' | 'vehicle_not_found' | 'identifiers_required' | 'odometer_photo_required' | 'too_many_listings' | 'already_in_stock'
   | 'waiting_for_review' | 'listing_rejected' | 'not_in_stock' | 'organisation_not_approved' | 'already_linked' | 'link_first' | 'costs_locked'
   | 'cost_not_found' | 'already_reversed' | 'photo_not_allowed' | 'too_many_photos' | 'photo_not_found' | 'commission_incomplete' | 'make_required' | 'rate_required'
+  | 'held_for_saver' | 'saving_not_found' | 'saving_closed' | 'saving_invalid' | 'below_opening_amount' | 'goal_not_reached'
   | 'import_empty' | 'import_too_big' | 'import_already_added' | 'import_not_found'
   | 'not_sold' | 'plan_not_found' | 'plan_exists' | 'plan_invalid' | 'lead_not_found' | 'fully_paid' | 'more_than_owed' | 'payment_not_found' | 'already_corrected';
 
@@ -314,9 +315,10 @@ export class DealerService {
     return this.get(organisationId, id);
   }
 
-  async markSold(actor: Actor, organisationId: string, id: string, price: number, soldOn: string): Promise<StockRow> {
+  async markSold(actor: Actor, organisationId: string, id: string, price: number, soldOn: string, opts: { fromSaving?: boolean } = {}): Promise<StockRow> {
     const r = await this.get(organisationId, id);
     if (r.status !== 'in_stock') throw new DealerError('not_in_stock', 'This car is no longer in your stock');
+    if (r.reservedSavingId && !opts.fromSaving) throw new DealerError('held_for_saver', 'This car is held for a saver. Sell it from their saving, or refund them first');
     const at = `${soldOn}T12:00:00Z`;
     if (r.vehicleId) {
       const { ids } = await this.identifiersOf(r);
@@ -330,6 +332,7 @@ export class DealerService {
 
   async remove(organisationId: string, id: string): Promise<void> {
     const r = await this.get(organisationId, id);
+    if (r.reservedSavingId) throw new DealerError('held_for_saver', 'This car is held for a saver. Refund them or move their saving to another car first');
     if (!(await this.repo.remove(r.id))) throw new DealerError('not_in_stock', 'This car is no longer in your stock');
   }
 
@@ -420,7 +423,7 @@ export class DealerService {
   async saveSettings(actor: Actor, organisationId: string, s: DealerSettings): Promise<DealerSettings> {
     const before = await this.repo.settings(organisationId);
     const clean = { stockAgeAlertDays: [...new Set(s.stockAgeAlertDays)].sort((a, b) => a - b), leadProtectionDays: s.leadProtectionDays, whatsappE164: s.whatsappE164 ?? null,
-      minDepositPercent: s.minDepositPercent ?? null };
+      minDepositPercent: s.minDepositPercent ?? null, minSavingOpenUgx: s.minSavingOpenUgx ?? null };
     await this.repo.saveSettings(organisationId, clean, actor.userId);
     await this.iam.audit({ actor, organisationId, action: 'dealer.settings_changed', targetType: 'organisation', targetId: organisationId, details: { before, after: clean } });
     return clean;
@@ -478,6 +481,8 @@ export class DealerService {
       waitingForReview: !r.vehicleId && !!r.pendingSubmissionId,
       /** Added while the dealer waited for approval: sent to SAZO once the business is approved. */
       heldUntilApproval: !!r.heldIdentifiers,
+      // Held for a saver (D-194): not sold to anyone else and off brokers' lists.
+      reservedSavingId: r.reservedSavingId ?? null,
       ...(held ? { held: { plate: held.plate ?? null, chassisNumber: held.vin ?? held.chassisNumber ?? null, mileageKm: r.heldMileageKm } } : {}),
       status: r.status,
       askingPriceUgx: r.askingPriceUgx,

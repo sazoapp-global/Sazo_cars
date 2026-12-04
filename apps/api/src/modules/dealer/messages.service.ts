@@ -26,7 +26,7 @@ export class MessagesError extends Error {
 }
 
 /** How a person shows in a conversation: their name and what they do. */
-const ROLE_LABEL: Record<string, string> = { org_manager: 'Manager', org_staff: 'Sales' };
+const ROLE_LABEL: Record<string, string> = { org_manager: 'Manager', org_staff: 'Sales', org_finance: 'Finance' };
 
 export interface CarCard { stockId: string; name: string; category: string | null; kind: string | null; askingPriceUgx: number; photoId: string | null; inStock: boolean }
 

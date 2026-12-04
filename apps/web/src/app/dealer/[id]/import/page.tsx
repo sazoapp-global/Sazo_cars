@@ -1,3 +1,4 @@
+import { roleLabel } from '@/lib/roles';
 import { Flash } from '@/components/flash';
 import { formatUgx, kindLabel } from '@sazo/contracts';
 import type { Metadata } from 'next';
@@ -44,7 +45,7 @@ export default async function ImportCars({ params, searchParams }: { params: Pro
 
   return (
     <AppFrame workspace="dealer" org={id} viewer={{ platformRoles: [], orgRole: org.role }} business={{ name: org.tradingName ?? org.legalName, approved: true }}
-      person={me ? { name: me.displayName, role: org.role === 'org_manager' ? 'Manager' : 'Sales' } : undefined}>
+      person={me ? { name: me.displayName, role: roleLabel(org.role) } : undefined}>
       <div>
         <p><BackButton href={`/dealer/${id}`} /></p>
         <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight md:text-3xl">Add many cars from a file</h1>

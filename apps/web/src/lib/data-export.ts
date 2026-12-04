@@ -22,7 +22,7 @@ export interface DataExport {
 }
 
 export const BUSINESS_TYPE: Record<string, string> = { garage: 'Garage', dealer: 'Car dealer', inspector: 'Inspector', inspection_centre: 'Inspection centre', lender: 'Lender', insurer: 'Insurer', auction: 'Auction', rental: 'Rental company', importer: 'Importer' };
-export const ROLE: Record<string, string> = { org_manager: 'Manager', org_staff: 'Staff', partner_operator: 'Data entry' };
+export const ROLE: Record<string, string> = { org_manager: 'Manager', org_staff: 'Staff', org_finance: 'Finance', partner_operator: 'Data entry' };
 export const BUSINESS_STATUS: Record<string, string> = { pending_verification: 'Waiting for SAZO approval', approved: 'Approved', rejected: 'Not approved', suspended: 'Suspended' };
 export const CLAIM: Record<string, string> = { verified: 'Confirmed owner', pending: 'Waiting for SAZO', rejected: 'Not confirmed' };
 export const MODERATION: Record<string, string> = { pending: 'Waiting for review', published: 'Published', rejected: 'Not published', removed: 'Removed' };

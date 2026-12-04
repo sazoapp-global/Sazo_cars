@@ -27,7 +27,7 @@ const LATE_TEXT_AFTER_DAYS = 1;
 const DUE_SOON_DAYS = 7;
 
 export interface NewPlan {
-  buyer: { leadId: string } | { name: string; phone: string };
+  buyer: { leadId: string } | { name: string; phone: string; nin?: string } | { partyId: string; phone: string };
   /** The broker who brought the buyer, named at the sale (D-185). */
   brokerUserId?: string | null;
   kind: 'cash' | 'instalments';
@@ -39,7 +39,11 @@ export interface NewPlan {
   amounts?: number[];
   reminders: boolean;
   /** What was paid at the sale (cash: the whole price; instalments: the deposit), if anything. */
-  paidAtSale?: { method: PayMethod; reference?: string };
+  paidAtSale?: { method: PayMethod | 'savings'; reference?: string };
+  /** The buyer's National ID number (instalment sales, D-194). */
+  nin?: string;
+  /** Runs inside the sale's transaction once the plan exists (a saving turned into this sale, D-194). */
+  onCreated?: (tx: Sql, planId: string) => Promise<void>;
 }
 
 interface PlanRow {
@@ -48,7 +52,7 @@ interface PlanRow {
 }
 interface InstalmentRow { seq: number; dueOn: string; amountUgx: number }
 interface PaymentRow {
-  id: string; amountUgx: number; method: PayMethod | 'correction'; paidOn: string; reference: string | null; receiptNo: string;
+  id: string; amountUgx: number; method: PayMethod | 'savings' | 'correction'; paidOn: string; reference: string | null; receiptNo: string;
   correctsPaymentId: string | null; note: string | null; createdAt: Date;
 }
 
@@ -220,7 +224,8 @@ export class PaymentsService implements OnApplicationBootstrap, OnApplicationShu
       return { ...this.summarise(p, inst.get(p.id) ?? [], pays.get(p.id) ?? [], today), car: await this.car(organisationId, p.stockItemId), buyer: { name: person?.name ?? null, phone: person?.phone ?? null } };
     }));
     const month = today.slice(0, 7);
-    const received = [...pays.values()].flat().filter((x) => x.paidOn.startsWith(month));
+    // Money moved from a saving was received earlier, as savings (D-194): not counted again here.
+    const received = [...pays.values()].flat().filter((x) => x.paidOn.startsWith(month) && x.method !== 'savings');
     const { rows: unplanned } = await this.pool.query<{ id: string; soldOn: string; salePriceUgx: number }>(
       `SELECT s.id, to_char((s.sold_at AT TIME ZONE 'Africa/Kampala')::date, 'YYYY-MM-DD') AS "soldOn", s.sale_price_ugx::float8 AS "salePriceUgx"
          FROM dealer.stock_items s WHERE s.organisation_id = $1 AND s.status = 'sold' AND ($2::uuid IS NULL OR s.sold_by_user_id = $2)
@@ -312,9 +317,18 @@ export class PaymentsService implements OnApplicationBootstrap, OnApplicationShu
     return { userId: lead.brokerUserId, name: names.get(lead.brokerUserId) ?? 'Broker', commission: c ? { amountUgx: c.amountUgx, status: c.status } : null };
   }
 
+  /** What falls due this month across the dealer's sales (the dashboard's collected against due, D-194). */
+  async dueThisMonth(organisationId: string, today = kampalaToday()): Promise<number> {
+    const { rows: [r] } = await this.pool.query<{ n: number }>(
+      `SELECT COALESCE(sum(i.amount_ugx), 0)::float8 AS n FROM dealer.plan_instalments i JOIN dealer.payment_plans p ON p.id = i.plan_id
+        WHERE p.organisation_id = $1 AND to_char(i.due_on, 'YYYY-MM') = $2`, [organisationId, today.slice(0, 7)]);
+    return r!.n;
+  }
+
   // ---------- writing
 
-  private async nextReceipt(tx: Sql, organisationId: string): Promise<string> {
+  /** The next receipt number for this dealer (payments and savings share the count). */
+  async nextReceipt(tx: Sql, organisationId: string): Promise<string> {
     const { rows: [r] } = await tx.query<{ n: number }>(
       `INSERT INTO dealer.receipt_counters (organisation_id, last_no) VALUES ($1, 1)
        ON CONFLICT (organisation_id) DO UPDATE SET last_no = dealer.receipt_counters.last_no + 1 RETURNING last_no AS n`, [organisationId]);
@@ -335,8 +349,11 @@ export class PaymentsService implements OnApplicationBootstrap, OnApplicationShu
       if (!lead || lead.organisationId !== organisationId) throw new DealerError('lead_not_found', 'No such enquiry');
       partyId = lead.partyId;
       leadId = lead.id;
+      if (n.nin) await this.parties.setNin(partyId, n.nin);
+    } else if ('partyId' in n.buyer) {
+      partyId = n.buyer.partyId;
     } else {
-      partyId = await this.parties.recordPerson({ name: n.buyer.name, phone: n.buyer.phone });
+      partyId = await this.parties.recordPerson({ name: n.buyer.name, phone: n.buyer.phone, nin: n.buyer.nin ?? n.nin });
     }
     const schedule: { dueOn: string; amountUgx: number }[] = [];
     if (n.kind === 'cash') {
@@ -370,6 +387,7 @@ export class PaymentsService implements OnApplicationBootstrap, OnApplicationShu
       // The buyer's enquiry is completed with this car, and a broker named at the sale is credited (D-185).
       const credited = await this.selling.creditSale(tx, actor, organisationId, { stockItemId, salePriceUgx: price, brokerUserId: n.brokerUserId ?? null,
         ...('leadId' in n.buyer ? { leadId: n.buyer.leadId } : { partyId, phone: n.buyer.phone }) });
+      if (n.onCreated) await n.onCreated(tx, id);
       if (credited && credited !== leadId) await tx.query(`UPDATE dealer.payment_plans SET lead_id = $2 WHERE id = $1`, [id, credited]);
       await this.iam.audit({ actor, organisationId, action: 'dealer.payment_plan_created', targetType: 'dealer_payment_plan', targetId: id, details: { kind: n.kind } }, tx);
       return { planId: id, receipt: rec };
@@ -379,7 +397,7 @@ export class PaymentsService implements OnApplicationBootstrap, OnApplicationShu
   }
 
   private async insertPayment(tx: Sql, organisationId: string, planId: string, userId: string,
-    p: { amountUgx: number; method: PayMethod | 'correction'; paidOn: string; reference?: string; note?: string; corrects?: string }): Promise<{ id: string; receiptNo: string }> {
+    p: { amountUgx: number; method: PayMethod | 'savings' | 'correction'; paidOn: string; reference?: string; note?: string; corrects?: string }): Promise<{ id: string; receiptNo: string }> {
     const receiptNo = await this.nextReceipt(tx, organisationId);
     const { rows: [r] } = await tx.query<{ id: string }>(
       `INSERT INTO dealer.payments (plan_id, organisation_id, amount_ugx, method, paid_on, reference, receipt_no, corrects_payment_id, note, recorded_by_user_id)

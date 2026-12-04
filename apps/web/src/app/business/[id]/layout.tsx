@@ -1,5 +1,6 @@
 // A dealer's "Business details" opens inside the dealer console frame (25 Oct 2026), beside the side bar.
 // Other businesses keep the plain page (garages and inspectors work in the garage app).
+import { roleLabel } from '@/lib/roles';
 import { AppFrame } from '@/components/app-frame/app-frame';
 import { api, isSignedIn } from '@/lib/api';
 import type { Me, MyOrganisation } from '@/lib/types';
@@ -16,7 +17,7 @@ export default async function BusinessLayout({ children, params }: { children: R
   const approved = org.status === 'approved';
   return (
     <AppFrame workspace="dealer" org={id} viewer={{ platformRoles: [], orgRole: org.role, approved }} business={{ name: org.tradingName ?? org.legalName, approved }}
-      person={me ? { name: me.displayName, role: org.role === 'org_manager' ? 'Manager' : 'Sales' } : undefined}>
+      person={me ? { name: me.displayName, role: roleLabel(org.role) } : undefined}>
       {children}
     </AppFrame>
   );

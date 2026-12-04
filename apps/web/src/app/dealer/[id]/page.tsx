@@ -1,3 +1,4 @@
+import { roleLabel } from '@/lib/roles';
 import { Flash } from '@/components/flash';
 import { CAR_CATEGORIES, CAR_CATEGORY_LABELS, KIND_LABELS, VEHICLE_KINDS, formatDate, formatUgx, isCarCategory, isVehicleKind } from '@sazo/contracts';
 import type { Metadata } from 'next';
@@ -82,7 +83,7 @@ export default async function DealerStock({ params, searchParams }: { params: Pr
 
   return (
     <AppFrame workspace="dealer" org={id} viewer={{ platformRoles: [], orgRole: org.role, approved }} business={{ name: name, approved }}
-      person={me ? { name: me.displayName, role: org.role === 'org_manager' ? 'Manager' : 'Sales' } : undefined}
+      person={me ? { name: me.displayName, role: roleLabel(org.role) } : undefined}
       badges={{ stock: inStock.length, sold: soldList.length, ...(staff ? { team: staff.length } : {}) }}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -197,7 +198,7 @@ export default async function DealerStock({ params, searchParams }: { params: Pr
                       ? <img src={`/dealer/${id}/car/${c.stockId}/photo/${photo.photoId}`} alt="" className="h-16 w-24 shrink-0 rounded-lg object-cover" />
                       : <span aria-hidden className="grid h-16 w-24 shrink-0 place-items-center rounded-lg bg-soft text-label"><Icon name="directions_car" size={28} /></span>}
                     <span className="min-w-0 flex-[1.6]">
-                      {plate && <Plate value={plate} size="sm" />}
+                      <span className="flex flex-wrap items-center gap-1.5">{plate && <Plate value={plate} size="sm" />}{c.status === 'in_stock' && c.reservedSavingId && <span className="chip border-transparent bg-lime text-ink">Held for a saver</span>}</span>
                       <span className="mt-1 block font-display font-bold">{carName(c)}</span>
                       <span className="block truncate text-xs text-muted">{c.details.category ? `${CAR_CATEGORY_LABELS[c.details.category]} · ` : ''}{kindOf(c) ? `${KIND_LABELS[kindOf(c)!]} · ` : ''}{stageLabel(c.details.stage)}{c.details.yard ? `, ${c.details.yard}` : ''}</span>
                       <span className={`mt-0.5 block text-xs font-semibold md:hidden ${status[1]}`}>{status[0]}</span>

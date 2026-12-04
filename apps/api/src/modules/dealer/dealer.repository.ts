@@ -32,6 +32,8 @@ export interface StockRow extends StockDetails {
   heldIdentifiers: { plate?: string; vin?: string; chassisNumber?: string; vehicleRef?: string } | null;
   heldMileageKm: number | null;
   heldOdometerPhotoId: string | null;
+  /** The saving this car is held for (D-194): off brokers' lists and not sold to anyone else. */
+  reservedSavingId: string | null;
 }
 export interface CostRow {
   id: string; category: CostCategory; amount: number; currency: string; rateToUgx: number; amountUgx: number; note: string | null; shareRule: string | null;
@@ -42,6 +44,8 @@ export interface DealerSettings {
   stockAgeAlertDays: number[]; leadProtectionDays: number; whatsappE164: string | null;
   /** The lowest deposit on an instalment sale, as a % of the price; null for none (D-190). */
   minDepositPercent: number | null;
+  /** The lowest first payment that opens a saving; null for any amount (D-194). */
+  minSavingOpenUgx?: number | null;
 }
 
 const DATE = (c: string, as: string) => `to_char(${c}, 'YYYY-MM-DD') AS "${as}"`;
@@ -52,7 +56,7 @@ const COLS = `id, organisation_id AS "organisationId", vehicle_id AS "vehicleId"
   ${DATE('customs_deadline', 'customsDeadline')}, ${DATE('customs_extension_until', 'customsExtensionUntil')}, customs_value_ugx::float8 AS "customsValueUgx",
   tiktok_url AS "tiktokUrl", open_to_brokers AS "openToBrokers", commission_kind AS "commissionKind", commission_fixed_ugx::float8 AS "commissionFixedUgx",
   commission_percent::float8 AS "commissionPercent", kind, specs, category, pending_submission_id AS "pendingSubmissionId",
-  held_identifiers AS "heldIdentifiers", held_mileage_km AS "heldMileageKm", held_odometer_photo_id AS "heldOdometerPhotoId"`;
+  held_identifiers AS "heldIdentifiers", held_mileage_km AS "heldMileageKm", held_odometer_photo_id AS "heldOdometerPhotoId", reserved_saving_id AS "reservedSavingId"`;
 
 /** Column for each detail field (whitelist: only these can be set by updateDetails). */
 const DETAIL_COLUMNS: Record<keyof StockDetails, string> = {
@@ -77,7 +81,7 @@ export class DealerRepository {
   /** Every car in stock at any dealer that is linked to a SAZO vehicle, newest first (callers filter to approved dealers). */
   async inStockEverywhere(limit: number, onlyOpenToBrokers = false): Promise<StockRow[]> {
     return (await this.pool.query<StockRow>(
-      `SELECT ${COLS} FROM dealer.stock_items WHERE status = 'in_stock' AND vehicle_id IS NOT NULL
+      `SELECT ${COLS} FROM dealer.stock_items WHERE status = 'in_stock' AND vehicle_id IS NOT NULL AND reserved_saving_id IS NULL
           AND (NOT $2 OR (open_to_brokers AND commission_kind IS NOT NULL)) ORDER BY listed_at DESC LIMIT $1`, [limit, onlyOpenToBrokers])).rows;
   }
 
@@ -185,12 +189,12 @@ export class DealerRepository {
   }
 
   async markSold(id: string, price: number, at: string, byUserId: string): Promise<boolean> {
-    const r = await this.pool.query(`UPDATE dealer.stock_items SET status = 'sold', sale_price_ugx = $2, sold_at = $3, sold_by_user_id = $4 WHERE id = $1 AND status = 'in_stock'`, [id, price, at, byUserId]);
+    const r = await this.pool.query(`UPDATE dealer.stock_items SET status = 'sold', sale_price_ugx = $2, sold_at = $3, sold_by_user_id = $4 WHERE id = $1 AND status = 'in_stock' AND reserved_saving_id IS NULL`, [id, price, at, byUserId]);
     return r.rowCount === 1;
   }
 
   async remove(id: string): Promise<boolean> {
-    const r = await this.pool.query(`UPDATE dealer.stock_items SET status = 'removed', removed_at = now() WHERE id = $1 AND status = 'in_stock'`, [id]);
+    const r = await this.pool.query(`UPDATE dealer.stock_items SET status = 'removed', removed_at = now() WHERE id = $1 AND status = 'in_stock' AND reserved_saving_id IS NULL`, [id]);
     return r.rowCount === 1;
   }
 
@@ -268,15 +272,15 @@ export class DealerRepository {
   async settings(organisationId: string): Promise<DealerSettings> {
     const r = (await this.pool.query<DealerSettings>(
       `SELECT stock_age_alert_days AS "stockAgeAlertDays", lead_protection_days AS "leadProtectionDays", whatsapp_e164 AS "whatsappE164",
-              min_deposit_percent AS "minDepositPercent"
+              min_deposit_percent AS "minDepositPercent", min_saving_open_ugx::float8 AS "minSavingOpenUgx"
          FROM dealer.settings WHERE organisation_id = $1`, [organisationId])).rows[0];
-    return r ?? { stockAgeAlertDays: [90, 180, 240], leadProtectionDays: 30, whatsappE164: null, minDepositPercent: null };
+    return r ?? { stockAgeAlertDays: [90, 180, 240], leadProtectionDays: 30, whatsappE164: null, minDepositPercent: null, minSavingOpenUgx: null };
   }
 
   async saveSettings(organisationId: string, s: DealerSettings, userId: string): Promise<void> {
     await this.pool.query(
-      `INSERT INTO dealer.settings (organisation_id, stock_age_alert_days, lead_protection_days, whatsapp_e164, min_deposit_percent, updated_by_user_id) VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (organisation_id) DO UPDATE SET stock_age_alert_days = $2, lead_protection_days = $3, whatsapp_e164 = $4, min_deposit_percent = $5, updated_by_user_id = $6`,
-      [organisationId, s.stockAgeAlertDays, s.leadProtectionDays, s.whatsappE164, s.minDepositPercent, userId]);
+      `INSERT INTO dealer.settings (organisation_id, stock_age_alert_days, lead_protection_days, whatsapp_e164, min_deposit_percent, updated_by_user_id, min_saving_open_ugx) VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (organisation_id) DO UPDATE SET stock_age_alert_days = $2, lead_protection_days = $3, whatsapp_e164 = $4, min_deposit_percent = $5, updated_by_user_id = $6, min_saving_open_ugx = $7`,
+      [organisationId, s.stockAgeAlertDays, s.leadProtectionDays, s.whatsappE164, s.minDepositPercent, userId, s.minSavingOpenUgx ?? null]);
   }
 }

@@ -77,11 +77,12 @@ const Settings = z.object({
   leadProtectionDays: z.number().int().min(1).max(365),
   whatsappE164: z.string().regex(/^\+[1-9]\d{7,14}$/).nullable().default(null),
   minDepositPercent: z.number().int().min(1).max(100).nullable().default(null),
+  minSavingOpenUgx: z.number().int().min(1).max(100_000_000_000).nullable().default(null),
 });
 
 const STATUS: Record<string, number> = {
   stock_not_found: 404, mileage_required: 400, vehicle_not_found: 404, cost_not_found: 404, photo_not_found: 404, identifiers_required: 400, make_required: 400, link_first: 400, rate_required: 400,
-  commission_incomplete: 400, odometer_photo_required: 422, photo_not_allowed: 422, too_many_photos: 422, too_many_listings: 429, already_in_stock: 409, not_in_stock: 409,
+  commission_incomplete: 400, odometer_photo_required: 422, photo_not_allowed: 422, too_many_photos: 422, too_many_listings: 429, already_in_stock: 409, not_in_stock: 409, held_for_saver: 409,
   import_empty: 400, import_too_big: 400, import_already_added: 409, import_not_found: 404,
   already_linked: 409, already_reversed: 409, costs_locked: 409, waiting_for_review: 409, listing_rejected: 422, organisation_not_approved: 403,
 };

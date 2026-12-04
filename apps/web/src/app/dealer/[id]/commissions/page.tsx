@@ -1,3 +1,4 @@
+import { roleLabel } from '@/lib/roles';
 import { ConfirmButton } from '@/components/confirm-button';
 import { Flash } from '@/components/flash';
 import { formatDate, formatUgx } from '@sazo/contracts';
@@ -80,7 +81,7 @@ export default async function Commissions({ params, searchParams }: { params: Pr
 
   return (
     <AppFrame workspace="dealer" org={id} viewer={{ platformRoles: [], orgRole: org.role }} business={{ name: org.tradingName ?? org.legalName, approved: true }}
-      person={me ? { name: me.displayName, role: org.role === 'org_manager' ? 'Manager' : 'Sales' } : undefined}>
+      person={me ? { name: me.displayName, role: roleLabel(org.role) } : undefined}>
       <div>
         <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">Broker commission</h1>
         <p className="mt-1 max-w-2xl text-muted">Worked out when a sale a broker brought is completed, from the car&apos;s commission at that moment. It is due once the buyer makes the first payment. SAZO keeps the record; you pay the broker directly.</p>

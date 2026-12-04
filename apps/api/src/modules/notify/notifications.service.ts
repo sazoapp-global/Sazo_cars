@@ -7,6 +7,7 @@ import { APP_CONFIG, type AppConfig } from '../../config.js';
 import { DB_POOL } from '../../platform/tokens.js';
 import { EMAIL_SENDER, type EmailSender } from './email.js';
 import { SMS_SENDER, type SmsSender } from './sms.js';
+import { WHATSAPP_SENDER, type WhatsAppSender } from './whatsapp.js';
 
 /** SMS templates (en-UG). Short, plain, and never containing personal data beyond what's needed. */
 const TEMPLATES: Record<string, { version: number; body: string }> = {
@@ -28,6 +29,11 @@ const TEMPLATES: Record<string, { version: number; body: string }> = {
   dealer_payment_due_today: { version: 1, body: '{dealer}: your payment of UGX {amount} for {plate} is due today. Thank you.' },
   dealer_payment_late: { version: 1, body: '{dealer}: your payment of UGX {amount} for {plate} was due on {date} and is not yet recorded. Please pay or call {dealer}.' },
   dealer_payment_late_manager: { version: 1, body: 'SAZO: {buyer} has not paid UGX {amount} for {plate}, due on {date}. See Payments in your dealer console.' },
+  // Buyer savings with a dealer (D-194): sent by SMS, WhatsApp or both, as the saver chose.
+  saving_receipt: { version: 1, body: 'SAZO receipt {receipt}: {dealer} received UGX {amount} for your savings. Saved so far UGX {saved} of your goal of UGX {goal}. Thank you.' },
+  saving_milestone: { version: 1, body: '{dealer}: well done, you have saved {percent}% of your goal. UGX {saved} of UGX {goal} so far.' },
+  saving_goal_reached: { version: 1, body: '{dealer}: you have reached your savings goal of UGX {goal}. Call {dealer} to arrange your car.' },
+  saving_refund: { version: 1, body: 'SAZO receipt {receipt}: {dealer} paid back all your savings, UGX {amount}. Your saving is now closed.' },
   reset_code: { version: 1, body: 'Your SAZO code to reset your password is {code}. It expires in 10 minutes. Never share it. If this was not you, contact SAZO.' },
   phone_add_code: { version: 1, body: 'Your SAZO code to add this number to your account is {code}. It expires in 10 minutes. Never share it.' },
   phone_changed: { version: 1, body: 'Your SAZO account now uses a different phone number. If this was not you, contact SAZO at once.' },
@@ -70,6 +76,7 @@ export class NotificationsService {
     @Inject(DB_POOL) private readonly pool: pg.Pool,
     @Inject(SMS_SENDER) private readonly sms: SmsSender,
     @Inject(EMAIL_SENDER) private readonly email: EmailSender,
+    @Inject(WHATSAPP_SENDER) private readonly whatsapp: WhatsAppSender,
     @Inject(APP_CONFIG) private readonly cfg: AppConfig,
   ) {}
 
@@ -100,23 +107,32 @@ export class NotificationsService {
   /** Send a templated SMS to a phone number. The number is used for delivery only and never stored. */
   async sendSmsToPhone(phoneE164: string, template: SmsTemplate, params: Record<string, string | number>,
     purpose: 'otp' | 'attestation' | 'account' | 'reminder', toUserId?: string | null,
-    extra: { toPartyId?: string; relatedType?: string; relatedId?: string } = {}): Promise<boolean> {
+    extra: { toPartyId?: string; relatedType?: string; relatedId?: string } = {}, channel: 'sms' | 'whatsapp' = 'sms'): Promise<boolean> {
     const t = TEMPLATES[template]!;
     const { rows } = await this.pool.query<{ id: string }>(
       `INSERT INTO notify.outbound_messages (channel, to_user_id, to_party_id, to_phone_hash, template_code, template_version, params, purpose,
          related_type, related_id, status)
-       VALUES ('sms', $1, $2, $3, $4, $5, $6, $7, $8, $9, 'queued') RETURNING id`,
+       VALUES ($10, $1, $2, $3, $4, $5, $6, $7, $8, $9, 'queued') RETURNING id`,
       // Never log secrets: no sign-in codes, and no confirmation links (they are single-use credentials).
       [toUserId ?? null, extra.toPartyId ?? null, this.phoneHash(phoneE164), template, t.version,
         JSON.stringify(purpose === 'otp' ? {} : { ...params, ...('link' in params ? { link: '[redacted]' } : {}) }), purpose,
-        extra.relatedType ?? null, extra.relatedId ?? null],
+        extra.relatedType ?? null, extra.relatedId ?? null, channel],
     );
-    const result = await this.sms.send(phoneE164, render(t.body, params));
+    const result = await (channel === 'whatsapp' ? this.whatsapp : this.sms).send(phoneE164, render(t.body, params));
     await this.pool.query(
       `UPDATE notify.outbound_messages SET status = $2, provider = $3, provider_message_id = $4, failed_reason = $5, sent_at = now() WHERE id = $1`,
       [rows[0]!.id, result.ok ? 'sent' : 'failed', result.provider, result.providerMessageId ?? null, result.error ?? null],
     );
     return result.ok;
+  }
+
+  /** The same message by SMS, WhatsApp or both (D-194). True when at least one went. */
+  async sendToPhone(phoneE164: string, template: SmsTemplate, params: Record<string, string | number>, purpose: 'account' | 'reminder',
+    channels: 'sms' | 'whatsapp' | 'both', extra: { toPartyId?: string; relatedType?: string; relatedId?: string } = {}): Promise<boolean> {
+    const via: ('sms' | 'whatsapp')[] = channels === 'both' ? ['sms', 'whatsapp'] : [channels];
+    let ok = false;
+    for (const c of via) ok = (await this.sendSmsToPhone(phoneE164, template, params, purpose, null, extra, c)) || ok;
+    return ok;
   }
 
   /**

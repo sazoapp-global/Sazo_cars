@@ -79,10 +79,17 @@ export const STATE: Record<string, { label: string; cls: string }> = {
   due_soon: { label: 'Due soon', cls: 'border-soft-3 bg-soft text-primary-container' },
   coming: { label: 'Coming', cls: 'border-na-line bg-na-fill text-na-text' },
   owing: { label: 'Owing', cls: 'border-soft-3 bg-soft text-primary-container' },
+  // Savings (D-194)
+  saving: { label: 'Saving', cls: 'border-soft-3 bg-soft text-primary-container' },
+  ready: { label: 'Ready to buy', cls: 'border-transparent bg-lime text-ink' },
+  drifting: { label: 'Drifting', cls: 'border-warn-line bg-warn-fill text-warn-text' },
+  refunded: { label: 'Refunded', cls: 'border-na-line bg-na-fill text-na-text' },
+  sold: { label: 'Sold', cls: 'border-ok-line bg-ok-fill text-ok-text' },
+  due_today: { label: 'Due today', cls: 'border-warn-line bg-warn-fill text-warn-text' },
 };
 export const Pill = ({ state, text }: { state: string; text?: string }) => (
   <span className={`chip whitespace-nowrap ${STATE[state]?.cls ?? ''}`}>{text ?? STATE[state]?.label ?? state}</span>
 );
-export const METHOD: Record<string, string> = { cash: 'Cash', mtn_momo: 'MTN MoMo', airtel_money: 'Airtel Money', bank: 'Bank', correction: 'Correction' };
+export const METHOD: Record<string, string> = { cash: 'Cash', mtn_momo: 'MTN MoMo', airtel_money: 'Airtel Money', bank: 'Bank', savings: 'From savings', correction: 'Correction' };
 export const shortDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 export const longDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });

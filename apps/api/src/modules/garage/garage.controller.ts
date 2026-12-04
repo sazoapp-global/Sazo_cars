@@ -15,7 +15,7 @@ const Submit = z.object({
 const Staff = z.object({
   phone: z.string().regex(/^\+[1-9][0-9]{7,14}$/),
   displayName: z.string().trim().min(2).max(120),
-  role: z.enum(['org_staff', 'org_manager']),
+  role: z.enum(['org_staff', 'org_manager', 'org_finance']),
 });
 
 export function garageProblem(err: unknown): never {
@@ -119,6 +119,8 @@ export class GarageController {
     const org = await this.org(actor, orgId, 'garage.staff.manage', STAFF_ORG_TYPES);
     const b = Staff.safeParse(body);
     if (!b.success) throw badRequest('invalid_request', 'phone, displayName and role are required');
+    // Finance (D-194) is a dealer role: it sees and records the dealer's money.
+    if (b.data.role === 'org_finance' && (await this.iam.organisation(org))?.type !== 'dealer') throw badRequest('invalid_request', 'Finance is a role at car dealers only');
     return this.iam.addStaff(actor, org, b.data);
   }
 }

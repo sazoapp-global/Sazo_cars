@@ -22,11 +22,13 @@ import { PaymentsService } from './payments.service.js';
 import { BrokerMessagesController, DealerMessagesController } from './messages.controller.js';
 import { MessagesRepository } from './messages.repository.js';
 import { MessagesService } from './messages.service.js';
+import { DealerSavingsController } from './savings.controller.js';
+import { SavingsService } from './savings.service.js';
 
 @Module({
   imports: [IamModule, VehicleModule, IngestModule, ReportModule, ObservationsModule, NotifyModule, ReferenceModule],
-  controllers: [DealerController, ForSaleController, SellingController, DealerCommissionsController, PublicCarController, BrokerController, AdminBrokersController, DealerPaymentsController, DealerMessagesController, BrokerMessagesController],
-  providers: [DealerRepository, DealerService, DealerImportService, SellingRepository, SellingService, BrokerService, PaymentsService, DealerDashboardService, MessagesRepository, MessagesService],
+  controllers: [DealerController, ForSaleController, SellingController, DealerCommissionsController, PublicCarController, BrokerController, AdminBrokersController, DealerPaymentsController, DealerMessagesController, BrokerMessagesController, DealerSavingsController],
+  providers: [DealerRepository, DealerService, DealerImportService, SellingRepository, SellingService, BrokerService, PaymentsService, DealerDashboardService, MessagesRepository, MessagesService, SavingsService],
   exports: [PaymentsService],
 })
 export class DealerModule {}

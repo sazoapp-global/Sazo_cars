@@ -1,3 +1,4 @@
+import { roleLabel, seesMoney } from '@/lib/roles';
 import { Flash } from '@/components/flash';
 import type { DealerSettings } from '@/lib/types';
 import { CAR_CATEGORIES, CAR_CATEGORY_LABELS, formatDate, formatKm, formatUgx } from '@sazo/contracts';
@@ -89,7 +90,7 @@ export default async function DealerCar({ params, searchParams }: { params: Prom
 
   return (
     <AppFrame workspace="dealer" org={id} viewer={{ platformRoles: [], orgRole: org.role, approved }} business={{ name: name, approved }}
-      person={me ? { name: me.displayName, role: org.role === 'org_manager' ? 'Manager' : 'Sales' } : undefined}>
+      person={me ? { name: me.displayName, role: roleLabel(org.role) } : undefined}>
       <p><BackButton href={`/dealer/${id}`} /></p>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -98,6 +99,7 @@ export default async function DealerCar({ params, searchParams }: { params: Prom
             {!c.vehicle && c.held?.plate && <Plate value={c.held.plate} size="sm" />}
             {!c.linked && <span className="chip border-line-strong bg-white text-muted">{c.heldUntilApproval ? 'Joins SAZO after approval' : c.waitingForReview ? 'SAZO is checking' : 'Plate or chassis number needed'}</span>}
             {c.vehicle?.status === 'provisional' && <span className="chip border-warn-line bg-warn-fill text-warn-text">Not yet confirmed</span>}
+            {c.status === 'in_stock' && c.reservedSavingId && <span className="chip border-transparent bg-lime text-ink">Held for a saver</span>}
             {c.status !== 'in_stock' && <span className="chip border-line bg-soft text-on-surface">{c.status === 'sold' ? `Sold ${formatDate(c.soldAt)}` : 'Removed'}</span>}
           </div>
           <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight md:text-3xl">{title}</h1>
@@ -200,15 +202,20 @@ export default async function DealerCar({ params, searchParams }: { params: Prom
               <button className="btn btn-ghost">Save</button>
             </form>
           </details>
-          {approved && (
+          {/* Held for a saver (D-194): sold from their saving, never to anyone else; managers and finance open it. */}
+          {c.reservedSavingId ? (
+            seesMoney(org.role)
+              ? <Link href={`/dealer/${id}/savings?s=${c.reservedSavingId}`} className="btn btn-ghost w-full bg-white sm:col-span-2"><Icon name="lock" />Held for a saver: open the saving</Link>
+              : <p className="flex items-center gap-2 rounded-lg bg-lime/30 p-3 text-sm sm:col-span-2"><Icon name="lock" size={18} />Held for a saver. A manager or finance sells it from the saving.</p>
+          ) : approved && (
             <Popup title="Mark as sold" button="Mark as sold" buttonClassName="btn btn-ghost w-full bg-white">
               <p className="mb-3 text-sm text-muted">{title} · asking {formatUgx(c.askingPriceUgx, false)}</p>
               <SaleForm org={id} carId={c.stockId} askingPriceUgx={c.askingPriceUgx} today={today} buyers={buyers} brokers={brokers} minDepositPercent={minDeposit} mode="sell" />
             </Popup>
           )}
-          <form action={removeStock}>{hidden}<ConfirmButton className="btn btn-ghost w-full bg-white" label={`Remove ${title} without a sale`}
+          {!c.reservedSavingId && <form action={removeStock}>{hidden}<ConfirmButton className="btn btn-ghost w-full bg-white" label={`Remove ${title} without a sale`}
             title="Remove this car from your stock?" text="It leaves Cars for sale. Its SAZO records stay." confirm="Remove car"
-            {...(c.photos[0] ? { photo: { src: `/dealer/${id}/car/${c.stockId}/photo/${c.photos[0].photoId}`, name: title, caption: [c.vehicle?.currentPlate ?? c.held?.plate, `Asking ${formatUgx(c.askingPriceUgx)}`].filter(Boolean).join(' · ') } } : {})}><Icon name="delete" />Remove</ConfirmButton></form>
+            {...(c.photos[0] ? { photo: { src: `/dealer/${id}/car/${c.stockId}/photo/${c.photos[0].photoId}`, name: title, caption: [c.vehicle?.currentPlate ?? c.held?.plate, `Asking ${formatUgx(c.askingPriceUgx)}`].filter(Boolean).join(' · ') } } : {})}><Icon name="delete" />Remove</ConfirmButton></form>}
         </div>
       )}
 

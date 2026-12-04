@@ -285,7 +285,8 @@ export async function saveSettings(form: FormData) {
   const minDeposit = text(form, 'minDeposit') ? digits(text(form, 'minDeposit')) : null;
   if (minDeposit !== null && (minDeposit < 1 || minDeposit > 100)) toSettings({ error: 'Enter the lowest deposit as a number from 1 to 100, or leave it empty.' });
   try {
-    await api('/dealer/settings', { method: 'PUT', ...asDealer(org), body: { stockAgeAlertDays: levels, leadProtectionDays: digits(text(form, 'protection')), whatsappE164: wa, minDepositPercent: minDeposit } });
+    await api('/dealer/settings', { method: 'PUT', ...asDealer(org), body: { stockAgeAlertDays: levels, leadProtectionDays: digits(text(form, 'protection')), whatsappE164: wa, minDepositPercent: minDeposit,
+      minSavingOpenUgx: text(form, 'minSaving') ? digits(text(form, 'minSaving')) || null : null } });
   } catch (err) { toSettings({ error: reason(err, 'Could not save the settings. Use up to 5 numbers of days.') }); }
   toSettings({ done: 'Settings saved.' });
 }
@@ -296,7 +297,7 @@ export async function addStaff(form: FormData) {
   const toTeam = (q: Record<string, string>): never => redirect(`/dealer/${org}/team?${new URLSearchParams(q)}`);
   if (!phone || text(form, 'name').length < 2) toTeam({ error: 'Enter the person’s name and phone number.' });
   try {
-    await api('/garage/staff', { method: 'POST', ...asDealer(org), body: { phone, displayName: text(form, 'name'), role: text(form, 'role') === 'org_manager' ? 'org_manager' : 'org_staff' } });
+    await api('/garage/staff', { method: 'POST', ...asDealer(org), body: { phone, displayName: text(form, 'name'), role: ['org_manager', 'org_finance'].includes(text(form, 'role')) ? text(form, 'role') : 'org_staff' } });
   } catch (err) { toTeam({ error: reason(err, 'Could not add this person.') }); }
   toTeam({ done: `${text(form, 'name')} can now sign in with their phone and manage your stock.` });
 }
@@ -452,6 +453,10 @@ function planFrom(form: FormData, fail: (msg: string) => never): Record<string, 
     plan.brokerUserId = text(form, 'broker');
   }
   if (kind === 'instalments') {
+    // Instalment buyers give their National ID (D-194).
+    const nin = text(form, 'buyerNin').toUpperCase().replace(/\s/g, '');
+    if (!/^C[MF][A-Z0-9]{12}$/.test(nin)) fail("Enter the buyer's National ID number: 14 characters, starting with CM or CF.");
+    plan.nin = nin;
     const months = digits(text(form, 'months'));
     if (!months || months > 120) fail(text(form, 'by') === 'amount' ? 'Enter a monthly amount that pays the balance within 120 months.' : 'Enter the number of monthly payments (1 to 120).');
     if (!text(form, 'firstDueOn')) fail('Enter when the first monthly payment is due.');

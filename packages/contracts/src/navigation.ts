@@ -78,6 +78,7 @@ const ADMIN = { platformRoles: ['sazo_admin'] };
 const MANAGER = { orgRoles: ['org_manager'] };
 const MANAGER_APPROVED = { orgRoles: ['org_manager'], approvedOnly: true };
 const APPROVED = { approvedOnly: true };
+const MONEY_APPROVED = { orgRoles: ['org_manager', 'org_finance'], approvedOnly: true };
 
 export const WORKSPACES: Record<WorkspaceKey, Workspace> = {
   console: {
@@ -155,7 +156,9 @@ export const WORKSPACES: Record<WorkspaceKey, Workspace> = {
       { key: 'import', label: 'Add many cars', short: 'Add many', icon: 'upload_file', href: '/dealer/{org}/import', rule: MANAGER_APPROVED },
       { key: 'enquiries', label: 'Enquiries', short: 'Enquiries', icon: 'forum', href: '/dealer/{org}/enquiries', rule: APPROVED },
       // Managers see every sale; a salesperson the sales they made, and records their payments (D-185).
-      { key: 'payments', label: 'Payments', short: 'Payments', icon: 'savings', href: '/dealer/{org}/payments', rule: APPROVED },
+      { key: 'payments', label: 'Payments', short: 'Payments', icon: 'receipt_long', href: '/dealer/{org}/payments', rule: APPROVED },
+      // Buyer savings (D-194): managers and finance, who see and record all of the dealer's money.
+      { key: 'savings', label: 'Savings', short: 'Savings', icon: 'savings', href: '/dealer/{org}/savings', rule: MONEY_APPROVED },
       { key: 'commissions', label: 'Commission', short: 'Commission', icon: 'payments', href: '/dealer/{org}/commissions', rule: MANAGER_APPROVED },
       { key: 'sold', label: 'Sold', short: 'Sold', icon: 'sell', href: '/dealer/{org}?show=sold', rule: APPROVED },
       { key: 'team', label: 'Team', short: 'Team', icon: 'group', href: '/dealer/{org}/team', rule: MANAGER_APPROVED },

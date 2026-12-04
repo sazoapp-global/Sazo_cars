@@ -174,6 +174,7 @@ export interface StockItem {
   stockId: string; vehicleRef?: string; linked: boolean; waitingForReview?: boolean;
   /** Added while the dealer waited for approval: joins SAZO once approved. */ heldUntilApproval?: boolean; held?: { plate: string | null; chassisNumber: string | null; mileageKm: number | null };
   status: 'in_stock' | 'sold' | 'removed'; askingPriceUgx: number; listedMileageKm: number | null; notes: string | null;
+  /** Held for a saver (D-194). */ reservedSavingId?: string | null;
   listedAt: string; soldAt: string | null; salePriceUgx: number | null; vehicle: VehicleCard | null; questions: QuestionView[]; recordConfidence: RecordConfidence | null;
   details: StockDetails;
   clocks: { daysInStock: number; stockAgeLevel: number; stockAgeAlertDays: number[];
@@ -185,7 +186,7 @@ export interface CostEntry {
   id: string; category: string; amount: number; currency: string; rateToUgx: number; amountUgx: number; note: string | null; shareRule: string | null;
   reversesEntryId: string | null; reversedBy: string | null; createdAt: string;
 }
-export interface DealerSettings { stockAgeAlertDays: number[]; leadProtectionDays: number; whatsappE164: string | null; minDepositPercent?: number | null }
+export interface DealerSettings { stockAgeAlertDays: number[]; leadProtectionDays: number; whatsappE164: string | null; minDepositPercent?: number | null; minSavingOpenUgx?: number | null }
 export interface StaffMember { userId: string; displayName: string; role: string; status: string; joinedAt: string | null }
 export interface ConcernQueueItem {
   concernId: string; plate: string; vehicleRef?: string; category: import('@sazo/contracts').ConcernCategory; severity: 'serious' | 'attention'; description: string;

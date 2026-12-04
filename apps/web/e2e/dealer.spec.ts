@@ -280,6 +280,7 @@ test('list cars, share a buyer link, record a sale', async ({ browser }) => {
   await sale.getByLabel("Buyer's name").fill('sarah kemigisha');
   await sale.getByLabel("Buyer's phone").fill(`0774${stamp.slice(-6)}`);
   await sale.getByText('Instalments', { exact: true }).click();
+  await sale.getByLabel("Buyer's National ID number (NIN)").fill(`CF${stamp.slice(-6)}12ABCD`.slice(0, 14).padEnd(14, 'A'));
   await sale.getByLabel('Deposit (UGX)').fill('5,000,000');
   await sale.getByLabel('Number of months', { exact: true }).fill('6');
   await sale.getByLabel('First due date').fill(new Date(Date.now() + 3 * 3600_000 + 10 * 86_400_000).toISOString().slice(0, 10)); // in 10 days

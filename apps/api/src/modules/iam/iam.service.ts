@@ -58,7 +58,7 @@ export class IamService {
   }
 
   /** Scripts/tests: add a membership directly. */
-  async addMember(userId: string, organisationId: string, role: 'org_manager' | 'org_staff' | 'partner_operator'): Promise<void> {
+  async addMember(userId: string, organisationId: string, role: 'org_manager' | 'org_staff' | 'org_finance' | 'partner_operator'): Promise<void> {
     await this.repo.addMembership(this.pool, userId, organisationId, role, 'active');
   }
 
@@ -163,7 +163,7 @@ export class IamService {
    * A manager adds a mechanic or receptionist by phone (D-056). The person signs in with a phone code;
    * their membership is active straight away because the manager vouches for them. They get an SMS.
    */
-  async addStaff(actor: Actor, organisationId: string, s: { phone: string; displayName: string; role: 'org_staff' | 'org_manager' }) {
+  async addStaff(actor: Actor, organisationId: string, s: { phone: string; displayName: string; role: 'org_staff' | 'org_manager' | 'org_finance' }) {
     const org = await this.repo.organisation(organisationId);
     const userId = await withTx(this.pool, async (tx) => {
       // Each invitation sends a text, so a business can add only a few people a minute (S5).

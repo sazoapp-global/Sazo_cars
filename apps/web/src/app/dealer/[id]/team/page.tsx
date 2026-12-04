@@ -1,3 +1,4 @@
+import { roleLabel } from '@/lib/roles';
 import { Flash } from '@/components/flash';
 // Team (4 Nov 2026): who works at the dealer and adding someone, on its own page under Team in the side bar
 // (it used to sit under the cars on Cars for sale). Managers of an approved business only.
@@ -43,7 +44,7 @@ export default async function DealerTeam({ params, searchParams }: { params: Pro
         <h2 id="staff" className="font-display text-lg font-bold">Your team</h2>
         {staff.length === 0 ? <p className="mt-2 text-muted">Nobody added yet.</p> : (
           <ul className="mt-2 divide-y divide-line">
-            {paged.items.map((m) => <li key={m.userId} className="flex justify-between gap-3 py-2"><span>{m.displayName}</span><span className="text-sm text-muted">{m.role === 'org_manager' ? 'Manager' : 'Sales'}</span></li>)}
+            {paged.items.map((m) => <li key={m.userId} className="flex justify-between gap-3 py-2"><span>{m.displayName}</span><span className="text-sm text-muted">{roleLabel(m.role)}</span></li>)}
           </ul>
         )}
         <Pager paged={paged} href={pageHref(`/dealer/${id}/team`, {})} noun="people" label="Pages of your team" />
@@ -51,7 +52,7 @@ export default async function DealerTeam({ params, searchParams }: { params: Pro
           <input type="hidden" name="org" value={id} />
           <div><label htmlFor="sname" className="label">Name</label><input id="sname" name="name" required className="field" /></div>
           <div><label htmlFor="sphone" className="label">Phone</label><input id="sphone" name="phone" type="tel" required className="field" placeholder="0772 123 456" /></div>
-          <div><label htmlFor="srole" className="label">Role</label><select id="srole" name="role" className="field"><option value="org_staff">Sales</option><option value="org_manager">Manager</option></select></div>
+          <div><label htmlFor="srole" className="label">Role</label><select id="srole" name="role" className="field"><option value="org_staff">Sales</option><option value="org_finance">Finance</option><option value="org_manager">Manager</option></select></div>
           <button className="btn btn-ghost"><Icon name="add" />Add</button>
         </form>
       </section>

@@ -24,6 +24,10 @@ export function DealerSettingsCard({ id, settings }: { id: string; settings: Dea
               <div><label htmlFor="min-deposit" className="label md:min-h-10">Lowest deposit on instalments (% of the price)</label>
                 <input id="min-deposit" name="minDeposit" inputMode="numeric" defaultValue={settings.minDepositPercent ?? ''} className="field tabular-nums" placeholder="For example 30" />
                 <p className="mt-1 text-xs text-muted">Leave it empty for no lowest deposit. Below it, the sale form shows a warning; the sale can still be saved.</p></div>
+              {/* Savings (D-194): the lowest first payment that opens a saving; after that any amount is taken. */}
+              <div><label htmlFor="min-saving" className="label md:min-h-10">Lowest first payment to open a saving (UGX)</label>
+                <input id="min-saving" name="minSaving" inputMode="numeric" defaultValue={settings.minSavingOpenUgx ? settings.minSavingOpenUgx.toLocaleString('en-US') : ''} className="field tabular-nums" placeholder="For example 500,000" />
+                <p className="mt-1 text-xs text-muted">Leave it empty to open a saving with any amount. After the first payment, savings take any amount.</p></div>
             </div>
             <div className="flex justify-end border-t border-line pt-4"><button className="btn btn-primary">Save settings</button></div>
           </form>

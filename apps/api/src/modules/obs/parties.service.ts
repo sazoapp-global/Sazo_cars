@@ -35,16 +35,17 @@ export class PartiesService {
    * Returns how many were done (run until 0: npm run pii:rotate -w @sazo/api).
    */
   async reencryptBatch(limit = 500): Promise<number> {
-    const { rows } = await this.pool.query<{ id: string; name_ciphertext: Buffer | null; phone_ciphertext: Buffer | null; key_version: number }>(
-      `SELECT id, name_ciphertext, phone_ciphertext, key_version FROM pii.parties
-        WHERE key_version <> $1 AND erased_at IS NULL AND (name_ciphertext IS NOT NULL OR phone_ciphertext IS NOT NULL) LIMIT $2`,
+    const { rows } = await this.pool.query<{ id: string; name_ciphertext: Buffer | null; phone_ciphertext: Buffer | null; nin_ciphertext: Buffer | null; key_version: number }>(
+      `SELECT id, name_ciphertext, phone_ciphertext, nin_ciphertext, key_version FROM pii.parties
+        WHERE key_version <> $1 AND erased_at IS NULL AND (name_ciphertext IS NOT NULL OR phone_ciphertext IS NOT NULL OR nin_ciphertext IS NOT NULL) LIMIT $2`,
       [this.keyring.current, limit]);
     for (const r of rows) {
       const name = this.decrypt(r.name_ciphertext, r.key_version);
       const phone = this.decrypt(r.phone_ciphertext, r.key_version);
+      const nin = this.decrypt(r.nin_ciphertext, r.key_version);
       await this.pool.query(
-        `UPDATE pii.parties SET name_ciphertext = $2, phone_ciphertext = $3, key_version = $4 WHERE id = $1 AND key_version = $5`,
-        [r.id, name ? this.encrypt(name) : null, phone ? this.encrypt(phone) : null, this.keyring.current, r.key_version]);
+        `UPDATE pii.parties SET name_ciphertext = $2, phone_ciphertext = $3, nin_ciphertext = $6, key_version = $4 WHERE id = $1 AND key_version = $5`,
+        [r.id, name ? this.encrypt(name) : null, phone ? this.encrypt(phone) : null, this.keyring.current, r.key_version, nin ? this.encrypt(nin) : null]);
     }
     return rows.length;
   }
@@ -71,11 +72,16 @@ export class PartiesService {
    * business only ever sees the name it typed itself — never a name another business typed for the same phone
    * (Security S2). Opt-outs and erasure still apply, because they work on every record with that phone.
    */
-  async recordPerson(p: { name?: string; phone?: string }, sql: Sql = this.pool): Promise<string> {
+  async recordPerson(p: { name?: string; phone?: string; nin?: string }, sql: Sql = this.pool): Promise<string> {
     const { rows } = await sql.query<{ id: string }>(
-      `INSERT INTO pii.parties (kind, name_ciphertext, phone_ciphertext, phone_hash, key_version) VALUES ('person', $1, $2, $3, $4) RETURNING id`,
-      [p.name ? this.encrypt(p.name) : null, p.phone ? this.encrypt(p.phone) : null, p.phone ? this.phoneHash(p.phone) : null, this.keyring.current]);
+      `INSERT INTO pii.parties (kind, name_ciphertext, phone_ciphertext, phone_hash, key_version, nin_ciphertext) VALUES ('person', $1, $2, $3, $4, $5) RETURNING id`,
+      [p.name ? this.encrypt(p.name) : null, p.phone ? this.encrypt(p.phone) : null, p.phone ? this.phoneHash(p.phone) : null, this.keyring.current, p.nin ? this.encrypt(p.nin) : null]);
     return rows[0]!.id;
+  }
+
+  /** Add a National ID number to a person a business recorded (an instalment buyer from an enquiry, D-194). */
+  async setNin(partyId: string, nin: string): Promise<void> {
+    await this.pool.query(`UPDATE pii.parties SET nin_ciphertext = $2, key_version = $3 WHERE id = $1 AND erased_at IS NULL AND key_version = $3`, [partyId, this.encrypt(nin), this.keyring.current]);
   }
 
   /** Record consent — unless the person has told SAZO not to text them (their choice wins over a garage's form). */
@@ -117,7 +123,7 @@ export class PartiesService {
     const hash = this.phoneHash(phone);
     await this.pool.query(`UPDATE pii.party_consents SET revoked_at = now() WHERE revoked_at IS NULL AND party_id IN (SELECT id FROM pii.parties WHERE phone_hash = $1)`, [hash]);
     await this.pool.query(
-      `UPDATE pii.parties SET name_ciphertext = NULL, phone_ciphertext = NULL, phone_hash = NULL, erasure_requested_at = now(), erased_at = now()
+      `UPDATE pii.parties SET name_ciphertext = NULL, phone_ciphertext = NULL, nin_ciphertext = NULL, phone_hash = NULL, erasure_requested_at = now(), erased_at = now()
         WHERE phone_hash = $1 AND erased_at IS NULL`, [hash]);
   }
 
@@ -128,11 +134,12 @@ export class PartiesService {
   }
 
   /** Decrypt for an allowed purpose (sending an SMS, showing the garage its own customer). */
-  async reveal(partyId: string): Promise<{ name?: string; phone?: string } | undefined> {
-    const { rows } = await this.pool.query<{ name_ciphertext: Buffer | null; phone_ciphertext: Buffer | null; erased_at: Date | null; key_version: number }>(
-      'SELECT name_ciphertext, phone_ciphertext, erased_at, key_version FROM pii.parties WHERE id = $1', [partyId]);
+  async reveal(partyId: string): Promise<{ name?: string; phone?: string; nin?: string } | undefined> {
+    const { rows } = await this.pool.query<{ name_ciphertext: Buffer | null; phone_ciphertext: Buffer | null; nin_ciphertext: Buffer | null; erased_at: Date | null; key_version: number }>(
+      'SELECT name_ciphertext, phone_ciphertext, nin_ciphertext, erased_at, key_version FROM pii.parties WHERE id = $1', [partyId]);
     if (!rows[0] || rows[0].erased_at) return undefined;
-    return { name: this.decrypt(rows[0].name_ciphertext, rows[0].key_version), phone: this.decrypt(rows[0].phone_ciphertext, rows[0].key_version) };
+    const r = rows[0];
+    return { name: this.decrypt(r.name_ciphertext, r.key_version), phone: this.decrypt(r.phone_ciphertext, r.key_version), nin: this.decrypt(r.nin_ciphertext, r.key_version) };
   }
 }
 

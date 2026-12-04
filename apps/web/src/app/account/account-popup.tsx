@@ -8,7 +8,7 @@ import { pictureUrl } from '@/components/avatar';
 import { Facts, Popup } from '@/components/popup';
 import { myAccount, type MyAccount } from './popup-actions';
 
-const ROLE: Record<string, string> = { org_manager: 'Manager', org_staff: 'Staff', partner_operator: 'Data entry' };
+const ROLE: Record<string, string> = { org_manager: 'Manager', org_staff: 'Staff', org_finance: 'Finance', partner_operator: 'Data entry' };
 const ORG_STATUS: Record<string, string> = { pending_verification: 'Waiting for SAZO approval', approved: 'Approved', rejected: 'Not approved', suspended: 'Suspended' };
 
 export function AccountPopup({ displayName, initials, photoId }: { displayName: string; initials: string; photoId?: string | null }) {

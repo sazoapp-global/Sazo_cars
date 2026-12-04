@@ -141,6 +141,10 @@ export function SaleForm({ org, carId, askingPriceUgx, salePriceUgx, today, buye
           <Chips name="kind" label="How is the buyer paying?" value={kind} onChange={setKind} options={[['cash', 'Cash, in full'], ['instalments', 'Instalments']]} />
           {kind === 'instalments' && (
             <>
+              {/* Instalment buyers give their National ID (D-194); only this business sees it. */}
+              <div><div><label htmlFor="buyer-nin" className="label">Buyer&apos;s National ID number (NIN)</label>
+                <input id="buyer-nin" name="buyerNin" required maxLength={14} autoComplete="off" placeholder="CF12345678ABCD" className="field uppercase" /></div>
+                <p className="mt-1 text-xs text-muted">Needed for a sale on instalments. Only your business sees it.</p></div>
               <Chips name="by" label="Work out the monthly payments" value={by} onChange={setBy} options={[['months', 'By number of months'], ['amount', 'By monthly amount']]} />
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>

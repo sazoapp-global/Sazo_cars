@@ -10,6 +10,7 @@ import { dealerOrg } from './dealer-access.js';
 import { DealerError } from './dealer.service.js';
 import { PAY_METHODS, PaymentsService, kampalaToday } from './payments.service.js';
 import { SellingError, SellingService } from './selling.service.js';
+import { NIN } from './broker.controller.js';
 
 const Uuid = z.string().uuid();
 const Money = z.number().int().positive().max(100_000_000_000);
@@ -29,6 +30,8 @@ const Plan = z.object({
   reminders: z.boolean().default(true),
   paidAtSale: z.object({ method: Method, reference: z.string().trim().max(80).optional() }).optional(),
   brokerUserId: Uuid.nullable().optional(),
+  /** The buyer's National ID number, asked for instalment sales (D-194). */
+  nin: NIN.optional(),
 }).strict().superRefine((p, ctx) => {
   if (p.kind === 'instalments' && (!p.months || !p.firstDueOn)) ctx.addIssue({ code: 'custom', path: ['months'], message: 'Instalments need the number of months and the first due date' });
 });
@@ -84,15 +87,16 @@ export class DealerPaymentsController {
    */
   private async who(actor: Actor, orgId: string | undefined): Promise<{ org: string; soldBy?: string }> {
     const org = await dealerOrg(this.iam, actor, orgId, 'dealer.stock.manage');
-    return canForOrg(actor, org, 'dealer.costs.manage').ok ? { org } : { org, soldBy: actor.userId };
+    // Managers and finance see every sale (D-194).
+    return canForOrg(actor, org, 'dealer.money.manage').ok ? { org } : { org, soldBy: actor.userId };
   }
 
   /** GET /v1/dealer/dashboard: cards and monthly sales. Money for managers only. */
   @Get('dashboard')
   async dashboard(@CurrentActor() actor: Actor, @Headers('x-organisation-id') orgId: string | undefined) {
     const org = await dealerOrg(this.iam, actor, orgId, 'dealer.stock.manage', { beforeApproval: true });
-    const manager = canForOrg(actor, org, 'dealer.costs.manage', { beforeApproval: true }).ok;
-    return this.dashboards.summary(org, actor.userId, manager);
+    const money = canForOrg(actor, org, 'dealer.money.manage', { beforeApproval: true }).ok;
+    return this.dashboards.summary(org, actor.userId, money);
   }
 
   /**

@@ -3,6 +3,7 @@ import { APP_CONFIG, type AppConfig } from '../../config.js';
 import { NotificationsService } from './notifications.service.js';
 import { ConsoleEmailSender, EMAIL_SENDER, SesEmailSender } from './email.js';
 import { AfricasTalkingSmsSender, ConsoleSmsSender, SMS_SENDER } from './sms.js';
+import { ConsoleWhatsAppSender, WHATSAPP_SENDER } from './whatsapp.js';
 
 @Module({
   providers: [
@@ -15,6 +16,8 @@ import { AfricasTalkingSmsSender, ConsoleSmsSender, SMS_SENDER } from './sms.js'
           ? new AfricasTalkingSmsSender({ username: cfg.AT_USERNAME!, apiKey: cfg.AT_API_KEY!, senderId: cfg.AT_SENDER_ID, sandbox: cfg.AT_SANDBOX })
           : dev,
     },
+    ConsoleWhatsAppSender,
+    { provide: WHATSAPP_SENDER, useExisting: ConsoleWhatsAppSender },
     ConsoleEmailSender,
     {
       provide: EMAIL_SENDER,
@@ -24,6 +27,6 @@ import { AfricasTalkingSmsSender, ConsoleSmsSender, SMS_SENDER } from './sms.js'
     },
     NotificationsService,
   ],
-  exports: [NotificationsService, ConsoleSmsSender, ConsoleEmailSender],
+  exports: [NotificationsService, ConsoleSmsSender, ConsoleEmailSender, ConsoleWhatsAppSender],
 })
 export class NotifyModule {}
