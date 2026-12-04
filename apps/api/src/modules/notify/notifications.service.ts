@@ -40,7 +40,7 @@ const TEMPLATES: Record<string, { version: number; body: string }> = {
   account_deleted: { version: 1, body: 'Your SAZO account has been deleted. Thank you for using SAZO.' },
   ownership_approved: { version: 1, body: 'SAZO confirmed you as the owner of {plate}. See it under My cars on SAZO.' },
   ownership_rejected: { version: 1, body: 'SAZO could not confirm you as the owner of {plate} from the logbook photo. You can try again with a clearer photo.' },
-  staff_added: { version: 1, body: '{organisation} added you to their team on SAZO. Sign in with this phone number to start recording jobs.' },
+  staff_added: { version: 2, body: '{organisation} added you to their team on SAZO. Log in with this phone number to start.' },
   // D-058: what was recorded, and a link to confirm or dispute. No costs, no other personal data.
   attestation: { version: 1, body: '{garage} recorded {work} on {plate} at {km} km on {date}. Was this your car? Confirm or dispute: {link}' },
   // C-02: the same question when two-way SMS is on — the customer can simply reply 1 or 2.
