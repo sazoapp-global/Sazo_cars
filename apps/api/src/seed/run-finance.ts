@@ -13,7 +13,9 @@ import { DB_POOL } from '../platform/tokens.js';
 
 const PASSWORD = 'sazo-demo-2026';
 const MANAGER = '+256700200001';
-const FINANCE = { phone: '+256700200003', name: 'Sarah Lubega', email: 'sarah.lubega@demo.sazo.test' };
+/** +256700200003 is Brian Ssali's (the dealer waiting for approval); an earlier version of this script used it by mistake. */
+const WRONG_PHONE = '+256700200003';
+const FINANCE = { phone: '+256700200004', name: 'Sarah Lubega', email: 'sarah.lubega@demo.sazo.test' };
 if (loadConfig().NODE_ENV === 'production') throw new Error('Refusing to add demo accounts in production');
 
 const app = await createApp(loadConfig({ ...process.env, NODE_ENV: 'development' }));
@@ -35,6 +37,14 @@ try {
   const dealer = orgs.find((o) => o.tradingName === 'Kisementi Motors');
   if (!dealer) throw new Error('Kisementi Motors was not found in this database.');
   const pool = app.get<pg.Pool>(DB_POOL, { strict: false });
+  // Undo the earlier mistake: Brian Ssali was made Finance at Kisementi Motors because he has that number.
+  const brian = await iam.userIdByPhone(WRONG_PHONE);
+  if (brian) {
+    const undone = await pool.query(
+      `UPDATE iam.memberships m SET status = 'removed' FROM iam.roles r WHERE r.id = m.role_id AND r.code = 'org_finance' AND m.user_id = $1 AND m.organisation_id = $2 AND m.status <> 'removed'`,
+      [brian, dealer.id]);
+    if (undone.rowCount) console.log('Brian Ssali is no longer Finance at Kisementi Motors (he was added by mistake). His own business is unchanged.');
+  }
   const financeId = await iam.userIdByPhone(FINANCE.phone);
   const member = financeId && (await pool.query(`SELECT 1 FROM iam.memberships WHERE user_id = $1 AND organisation_id = $2 AND status = 'active'`, [financeId, dealer.id])).rowCount;
   if (!member) {

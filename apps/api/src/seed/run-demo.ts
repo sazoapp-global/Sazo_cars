@@ -155,8 +155,8 @@ const D = (t: Token = dealerMgr.token) => asOrg(t, dealer);
 await call(http.post('/v1/garage/staff').set(D()).send({ phone: '+256700200002', displayName: 'Ruth Namutebi', role: 'org_staff' }));
 const dealerSales = await person('Dealer sales', '+256700200002', 'Ruth Namutebi', true);
 // Finance (D-194): sees and records all of the dealer's money, payments and savings.
-await call(http.post('/v1/garage/staff').set(D()).send({ phone: '+256700200003', displayName: 'Sarah Lubega', role: 'org_finance' }));
-await person('Dealer finance', '+256700200003', 'Sarah Lubega', true);
+await call(http.post('/v1/garage/staff').set(D()).send({ phone: '+256700200004', displayName: 'Sarah Lubega', role: 'org_finance' }));
+await person('Dealer finance', '+256700200004', 'Sarah Lubega', true);
 await call(http.put('/v1/dealer/settings').set(D()).send({ stockAgeAlertDays: [60, 120, 180], leadProtectionDays: 30, whatsappE164: '+256700200001' }));
 
 interface CarSpec {
