@@ -240,6 +240,22 @@ export class AuthController {
     return this.auth.refresh(refreshToken).catch(authProblem);
   }
 
+  /** POST /v1/auth/handoff: a one-time code to open the garage or inspector app already signed in (5 Dec 2026). */
+  @Post('auth/handoff')
+  @HttpCode(201)
+  async handoff(@CurrentActor() actor: Actor) {
+    return { code: await this.auth.createHandoff(actor.userId) };
+  }
+
+  /** POST /v1/auth/handoff/redeem { code }: the app swaps the code for its own session. Works once, within a minute. */
+  @Public()
+  @Post('auth/handoff/redeem')
+  @HttpCode(200)
+  async redeemHandoff(@Body() body: unknown, @Headers('user-agent') ua?: string, @Ip() ip?: string) {
+    const { code } = parse(z.object({ code: z.string().min(20).max(100) }).strict(), body);
+    return this.auth.redeemHandoff(code, ctxOf(ua, ip)).catch(authProblem);
+  }
+
   /** POST /v1/auth/sign-out */
   @Post('auth/sign-out')
   @HttpCode(204)

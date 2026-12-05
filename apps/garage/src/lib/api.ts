@@ -132,8 +132,26 @@ export async function signOut(): Promise<void> {
   access = undefined;
 }
 
+/**
+ * Opened from the SAZO website just after logging in there (5 Dec 2026): the address carries a one-time code
+ * (#handoff=…) that SAZO swaps for this app's own session, so the person does not log in twice. The code is taken
+ * out of the address at once; it works once, within a minute. False when there is no code or it no longer works.
+ */
+async function takeHandoff(): Promise<boolean> {
+  const code = /(?:^#|&)handoff=([A-Za-z0-9_-]{20,100})/.exec(location.hash)?.[1];
+  if (!code) return false;
+  history.replaceState(null, '', `${location.pathname}${location.search}#/`);
+  try {
+    const r = await request<LoginResult>('/auth/handoff/redeem', { method: 'POST', body: { code } });
+    return (await finish(r)) === undefined;
+  } catch {
+    return false;
+  }
+}
+
 /** On start: signed in if a refresh token is stored (works offline too — the API is asked when there's signal). */
 export async function restoreSession(): Promise<'signed_in' | 'signed_out' | 'offline_signed_in'> {
+  if (await takeHandoff()) return 'signed_in';
   if (!(await kv.get<string>('refreshToken'))) return 'signed_out';
   try {
     return (await refresh()) ? 'signed_in' : 'signed_out';

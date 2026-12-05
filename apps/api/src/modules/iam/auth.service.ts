@@ -690,6 +690,27 @@ export class AuthService {
   }
 
   /** Rotate the refresh token. Presenting an already-rotated token revokes the session (stolen-token defence). */
+  /**
+   * A one-time code that opens the SAZO Garage / SAZO Inspect app already signed in as this person (5 Dec 2026).
+   * The person has just logged in on the website (with any second step), so the app gets its own session without
+   * asking again. The code works once, within a minute; only its hash is kept.
+   */
+  async createHandoff(userId: string): Promise<string> {
+    const code = randomBytes(32).toString('base64url');
+    await this.pool.query(`INSERT INTO iam.app_handoffs (code_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '60 seconds')`, [sha256(code), userId]);
+    return code;
+  }
+
+  async redeemHandoff(code: string, ctx: LoginContext = {}): Promise<LoginResult> {
+    const { rows: [h] } = await this.pool.query<{ user_id: string }>(
+      `UPDATE iam.app_handoffs SET used_at = now() WHERE code_hash = $1 AND used_at IS NULL AND expires_at > now() RETURNING user_id`, [sha256(code)]);
+    if (!h) throw new AuthError('invalid_token', 'This link has expired. Log in again.');
+    const user = (await this.repo.userById(h.user_id))!;
+    if (user.status !== 'active') throw new AuthError('account_suspended', 'This account is not active');
+    await this.repo.recordLoginAttempt({ userId: user.id, identifierHash: null, method: 'app_handoff', success: true, ip: ctx.ip, userAgent: ctx.userAgent });
+    return { status: 'signed_in', created: false, ...(await this.issueTokens(user.id, ctx.userAgent)) };
+  }
+
   async refresh(refreshToken: string): Promise<Tokens> {
     const hash = sha256(refreshToken);
     const s = await this.repo.sessionByRefresh(hash);

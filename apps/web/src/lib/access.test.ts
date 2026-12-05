@@ -11,8 +11,9 @@ describe('where a person lands after logging in (D-172)', () => {
     expect(home([], [m('d1', 'dealer', 'approved')])).toBe('/dealer/d1/dashboard');
     expect(home(['broker'])).toBe('/broker');
     expect(home([], [m('d2', 'dealer', 'pending_verification')])).toBe('/dealer/d2');
-    expect(home([], [m('g1', 'garage', 'approved', 'active', 'mechanic')])).toBe('/business/g1');
-    expect(home([], [m('i1', 'inspection_centre', 'approved')])).toBe('/business/i1');
+    expect(home([], [m('g1', 'garage', 'approved', 'active', 'mechanic')])).toBe('/open-app?for=garage');
+    expect(home([], [m('i1', 'inspection_centre', 'approved')])).toBe('/open-app?for=inspect');
+    expect(home([], [m('g2', 'garage', 'pending_verification')])).toBe('/business/g2');
     expect(home([])).toBe('/');
     // A broker waiting for SAZO's check lands on the application, which says SAZO is checking the ID.
     expect(homeFor({ ...accessOf({ platformRoles: [], memberships: [] }), brokerApplying: true })).toBe('/become-a-broker');

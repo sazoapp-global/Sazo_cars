@@ -21,7 +21,6 @@ interface IdentityCheck { status: 'pending' | 'approved' | 'rejected'; decisionR
 
 /** Businesses that work in the SAZO phone app (garages, inspectors). */
 const WORKSHOP = ['garage', 'inspector', 'inspection_centre'];
-const GARAGE_APP_URL = process.env.SAZO_GARAGE_APP_URL ?? 'http://localhost:3002';
 
 export default async function BusinessStatus({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string; done?: string; error?: string }> }) {
   const { id } = await params;
@@ -151,7 +150,7 @@ export default async function BusinessStatus({ params, searchParams }: { params:
           <p className="text-muted">{org.type === 'garage'
             ? <>Open the SAZO Garage app on your phone and log in with this phone number or your email. Add your mechanics from the app&apos;s Team screen.</>
             : <>Open the SAZO Inspect app on your phone and log in with this phone number or your email to record inspections. Add your inspectors from the app&apos;s Team screen.</>}</p>
-          <a href={`${GARAGE_APP_URL}/?for=${org.type === 'garage' ? 'garage' : 'inspect'}`} className="btn btn-primary mt-3">
+          <a href={`/open-app?for=${org.type === 'garage' ? 'garage' : 'inspect'}`} className="btn btn-primary mt-3">
             <Icon name={org.type === 'garage' ? 'garage' : 'fact_check'} />{org.type === 'garage' ? 'Open the SAZO Garage app' : 'Open the SAZO Inspect app'}</a>
         </section>
       )}

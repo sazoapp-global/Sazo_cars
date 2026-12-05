@@ -502,7 +502,7 @@ export class IamRepository {
   }
 
   // log-in attempts (append-only)
-  async recordLoginAttempt(a: { userId: string | null; identifierHash: Buffer | null; method: 'password' | 'phone_code' | 'google' | 'second_step'; success: boolean; failureReason?: string; ip?: string | null; userAgent?: string | null }): Promise<void> {
+  async recordLoginAttempt(a: { userId: string | null; identifierHash: Buffer | null; method: 'password' | 'phone_code' | 'google' | 'second_step' | 'app_handoff'; success: boolean; failureReason?: string; ip?: string | null; userAgent?: string | null }): Promise<void> {
     await this.pool.query(
       `INSERT INTO iam.login_attempts (user_id, identifier_hash, method, success, failure_reason, ip, user_agent) VALUES ($1,$2,$3,$4,$5,$6::inet,$7)`,
       [a.userId, a.identifierHash, a.method, a.success, a.failureReason ?? null, a.ip ?? null, a.userAgent?.slice(0, 300) ?? null]);

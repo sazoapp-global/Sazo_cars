@@ -55,8 +55,12 @@ export function homeFor(a: Access): string {
   if (a.broker) return '/broker';
   const waiting = dealer('pending_verification');
   if (waiting) return `/dealer/${waiting.id}`;
-  const workshop = a.workplaces.find((w) => ['garage', 'inspector', 'inspection_centre'].includes(w.type));
-  if (workshop) return `/business/${workshop.id}`;
+  // An approved garage or inspector works in the SAZO Garage / SAZO Inspect app, its side-bar workspace: logging in
+  // on the website opens it already signed in (5 Dec 2026). One still waiting for SAZO lands on its business page.
+  const workshops = a.workplaces.filter((w) => ['garage', 'inspector', 'inspection_centre'].includes(w.type));
+  const ready = workshops.find((w) => w.status === 'approved');
+  if (ready) return `/open-app?for=${ready.type === 'garage' ? 'garage' : 'inspect'}`;
+  if (workshops[0]) return `/business/${workshops[0].id}`;
   if (a.brokerApplying) return '/become-a-broker';
   return '/';
 }

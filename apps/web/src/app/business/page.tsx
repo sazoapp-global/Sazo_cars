@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { Icon, type IconName } from '@/components/icon';
 import { api, isSignedIn } from '@/lib/api';
 
-const GARAGE_APP_URL = process.env.SAZO_GARAGE_APP_URL ?? 'http://localhost:3002';
 
 export const metadata: Metadata = { title: 'For businesses', description: 'Garages, dealers and inspectors: add your work to every car’s record, win buyers’ trust and keep your own history of every car.' };
 
@@ -125,7 +124,7 @@ export default async function Business() {
             {signedIn
               ? <Link href="/account" className="btn btn-primary"><Icon name="person" />Your businesses</Link>
               : <Link href="/sign-in?next=/account" className="btn btn-primary"><Icon name="person" />Log in</Link>}
-            <a href={`${GARAGE_APP_URL}/?for=garage`} className="btn btn-ghost"><Icon name="garage" />Open the Garage app</a>
+            <a href="/open-app?for=garage" className="btn btn-ghost"><Icon name="garage" />Open the Garage app</a>
           </div>
         </div>
       </section>
