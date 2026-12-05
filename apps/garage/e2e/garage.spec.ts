@@ -38,15 +38,16 @@ test('no sign-up in the app: unknown numbers are told to ask their manager; an a
   await expect(page.getByText('SAZO', { exact: true })).toBeVisible();
   await page.goto('/?for=inspect');
   await expect(page.getByText('SAZO Inspect', { exact: true })).toBeVisible();
-  await expect(page.getByText('Your manager adds you from the Team screen.', { exact: false })).toBeVisible();
+  await expect(page.getByText('your manager adds you from the Team screen.', { exact: false })).toBeVisible();
   await page.goto('/?for=garage');
   await expect(page.getByText('SAZO Garage', { exact: true })).toBeVisible();
-  // Email comes first; the phone code is the other tab.
-  await expect(page.getByRole('tab', { name: 'Email and password' })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('tab', { name: 'Phone code' }).click();
-  await page.getByLabel('Your phone number').fill('0709999999');
-  await page.getByRole('button', { name: 'Send code' }).click();
-  await expect(page.getByRole('alert')).toContainText('Ask your manager to add you');
+  // One log-in for all of SAZO (5 Dec 2026): the app sends people to the website's log-in, which brings them back signed in.
+  const href = await page.getByRole('link', { name: 'Log in to SAZO' }).getAttribute('href');
+  expect(new URL(href!).pathname).toBe('/sign-in');
+  expect(new URL(href!).searchParams.get('next')).toBe('/open-app?for=garage');
+  // A used or made-up code does not sign anyone in.
+  await page.goto('/#handoff=not-a-real-code-but-long-enough');
+  await expect(page.getByRole('link', { name: 'Log in to SAZO' })).toBeVisible();
 
   // The manager adds a mechanic by name and phone; at first log-in the mechanic gives the details now required (D-101).
   const added = await request.post(`${API}/garage/staff`, { headers: { Authorization: `Bearer ${managerToken}`, 'X-Organisation-Id': orgId }, data: { phone: MECHANIC, displayName: 'Musa Mechanic', role: 'org_staff' } });

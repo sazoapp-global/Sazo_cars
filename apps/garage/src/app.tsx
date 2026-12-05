@@ -61,7 +61,7 @@ export function App() {
   const leave = async () => { await signOut(); await wipe(); setGarageId(undefined); setSession({ state: 'signed_out' }); go({ name: 'home' }, true); };
 
   if (session.state === 'loading') return <div className="p-6 text-muted" aria-busy="true">Loading…</div>;
-  if (session.state === 'signed_out') return <SignIn onSignedIn={() => void load()} />;
+  if (session.state === 'signed_out') return <SignIn />;
   if (session.me.needsDetails?.length && online) return <FinishDetails onDone={() => void load()} onSignOut={leave} />;
 
   const garage = session.garages.find((g) => g.id === garageId);

@@ -73,27 +73,17 @@ export async function apiSignIn(request: APIRequestContext, phone: string, name?
   return body.accessToken as string;
 }
 
-/** Log in on the phone app with a phone code (and the second step, if asked). */
+/**
+ * Log in on the phone app as the website does it (D-195): the person logs in on the SAZO website (here through the
+ * API), which hands the app a one-time code in the # part of the address.
+ */
 export async function signInInApp(page: Page, localPhone: string) {
-  await page.goto('/');
-  await page.getByRole('tab', { name: 'Phone code' }).click(); // email comes first
-  await page.getByLabel('Your phone number').fill(localPhone);
-  let before = codesSoFar();
-  await page.getByRole('button', { name: 'Send code' }).click();
-  await expect(page.getByLabel('6-digit code')).toBeVisible();
-  await expect.poll(codesSoFar).toBeGreaterThan(before);
-  await page.getByLabel('6-digit code').fill(lastCode());
-  before = codesSoFar();
-  await page.getByRole('button', { name: 'Log in' }).click();
-  const second = page.getByRole('heading', { name: /Confirm it.s you/ });
-  const home = page.getByRole('banner').or(page.getByRole('heading', { name: 'Finish your details' }));
-  await expect(second.or(home)).toBeVisible();
-  if (await second.isVisible()) {
-    await expect.poll(codesSoFar).toBeGreaterThan(before);
-    await page.getByLabel('6-digit code').fill(lastCode());
-    await page.getByRole('button', { name: 'Confirm' }).click();
-  }
-  await expect(home).toBeVisible();
+  const token = await apiSignIn(page.request, `+256${localPhone.slice(1)}`);
+  const { code } = await (await page.request.post(`${API}/auth/handoff`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  await page.goto('about:blank'); // a fresh start, as when the website opens the app
+  await page.goto(`/#handoff=${code}`);
+  await expect(page.getByRole('banner').or(page.getByRole('heading', { name: 'Finish your details' }))).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('#/'); // the code is taken out of the address at once
 }
 
 /**
